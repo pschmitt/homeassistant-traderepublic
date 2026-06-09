@@ -338,23 +338,38 @@ class TradeRepublicApiClient:
     def verify_login(self) -> bool:
         """Return True when a pending push-notification login has been approved.
 
-        Calls settings() on the in-flight websession.  If the user has tapped
-        Approve in the TR app the session refresh succeeds and we persist the
-        cookies.  If not yet approved the 401 is swallowed and we return False
-        so the caller can ask the user to try again.
+        Calls /api/v2/auth/account directly on the in-flight websession —
+        bypassing _web_request's session-refresh middleware which would itself
+        401 before we get a chance to verify push-approval state.  After the
+        user taps Approve, TR's server marks our session cookies as
+        authenticated so the direct call succeeds.  Returns False (not an
+        exception) when not yet approved so the UI can ask the user to retry.
         """
         tr = getattr(self, "_pending_login", None)
         if tr is None:
             raise TradeRepublicLoginRequired("Start web login first")
         try:
-            tr.settings()
+            r = tr._websession.get(
+                f"{tr._host}/api/v2/auth/account",
+                headers=tr._tr_headers(),
+            )
+            _LOGGER.debug(
+                "verify_login: GET /api/v2/auth/account → %s %s",
+                r.status_code,
+                r.text[:200],
+            )
+            if r.status_code in (401, 403):
+                return False
+            r.raise_for_status()
         except requests.exceptions.HTTPError as exc:
             status = exc.response.status_code if exc.response is not None else None
+            _LOGGER.debug("verify_login: HTTPError %s", status)
             if status in (401, 403):
                 return False
             raise TradeRepublicConnectionError(str(exc)) from exc
         except requests.exceptions.RequestException as exc:
             raise TradeRepublicConnectionError(str(exc)) from exc
+        _LOGGER.info("verify_login: push approval confirmed, saving session cookies")
         tr.save_websession()
         self._pending_login = None
         return True

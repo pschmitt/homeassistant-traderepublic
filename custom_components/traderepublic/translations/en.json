@@ -71,7 +71,11 @@
         "step": {
           "start": {
             "title": "Start Trade Republic web login",
-            "description": "Submit to start a pytr web login. This should trigger a Trade Republic notification on your phone."
+            "description": "Submit to start a pytr web login. This should trigger a Trade Republic notification on your phone.",
+            "error": {
+              "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
+              "cannot_connect": "Failed to reach Trade Republic. Check network connectivity."
+            }
           },
           "code": {
             "title": "Approve Trade Republic login",
@@ -80,6 +84,12 @@
               "verification_code": "SMS verification code (optional)",
               "request_sms": "Request SMS code",
               "restart_login": "Start new web login"
+            },
+            "error": {
+              "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
+              "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
+              "invalid_code": "Trade Republic rejected the verification code.",
+              "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again."
             }
           }
         }
