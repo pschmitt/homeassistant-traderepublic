@@ -21,6 +21,7 @@
 # SOFTWARE.
 
 import asyncio
+import base64
 import json
 import pathlib
 import re
@@ -57,6 +58,8 @@ class TradeRepublicApi:
     }
     _host = "https://api.traderepublic.com"
     _waf_login_url = "https://app.traderepublic.com/login"
+    _TR_APP_VERSION = "15.7.0"
+    _TR_PLATFORM = "web"
 
     _process_id = None
     _session_expires_at = 0
@@ -212,6 +215,41 @@ class TradeRepublicApi:
         )
         self._websession.cookies.set_cookie(cookie)
 
+    def _generate_device_info_header(self) -> str:
+        """Return the base64-encoded JSON value for X-TR-Device-Info."""
+        cookie_dict = {c.name: c.value for c in self._websession.cookies}
+        stable_id = cookie_dict.get("tr_device") or str(
+            uuid.uuid5(uuid.NAMESPACE_DNS, self.phone_no)
+        )
+        device_info = {
+            "stableDeviceId": stable_id,
+            "model": False,
+            "browser": "Chrome",
+            "browserVersion": "146.0.0",
+            "os": "Linux",
+            "osVersion": None,
+            "timezone": "Europe/Berlin",
+            "timezoneOffset": -120,
+            "screen": "1920x1080x24",
+            "preferredLanguages": ["de-DE", "de", "en-US", "en"],
+            "numberOfCores": 8,
+            "deviceMemory": 8,
+        }
+        return base64.b64encode(json.dumps(device_info).encode()).decode()
+
+    def _tr_headers(self) -> dict:
+        """Return the TR-specific request headers required by the web API."""
+        headers = {
+            "X-TR-App-Version": self._TR_APP_VERSION,
+            "X-TR-Platform": self._TR_PLATFORM,
+            "X-TR-Device-Info": self._generate_device_info_header(),
+            "Origin": "https://app.traderepublic.com",
+            "Referer": "https://app.traderepublic.com/login",
+        }
+        if self._waf_token and self._waf_token not in ("awswaf", "playwright"):
+            headers["X-aws-waf-token"] = self._waf_token
+        return headers
+
     def initiate_weblogin(self):
         self.log.info("Initiating web login...")
 
@@ -228,9 +266,17 @@ class TradeRepublicApi:
         else:
             self.log.warning("No WAF token available.")
 
+        # Load cookies so tr_device is available for the device info header.
+        if self._save_cookies and self._cookies_file.exists():
+            try:
+                self._websession.cookies.load(ignore_discard=True)
+            except Exception:
+                pass
+
         r = self._websession.post(
-            f"{self._host}/api/v1/auth/web/login",
+            f"{self._host}/api/v2/auth/web/login",
             json={"phoneNumber": self.phone_no, "pin": self.pin},
+            headers=self._tr_headers(),
         )
         self.log.debug(f"Web login returned: {r.status_code}")
         r.raise_for_status()
@@ -243,21 +289,25 @@ class TradeRepublicApi:
             if err:
                 raise ValueError(str(err))
             else:
-                raise ValueError("processId not in reponse")
-        return int(j["countdownInSeconds"]) + 1
+                raise ValueError("processId not in response")
+        return int(j.get("countdownInSeconds", 0)) + 1
 
     def resend_weblogin(self):
         r = self._websession.post(
             f"{self._host}/api/v1/auth/web/login/{self._process_id}/resend",
-            headers=self._default_headers,
+            headers={**self._default_headers, **self._tr_headers()},
         )
         r.raise_for_status()
 
     def complete_weblogin(self, verify_code):
-        if not self._process_id and not self._websession:
+        if not self._process_id or not self._websession:
             raise ValueError("Initiate web login first.")
 
-        r = self._websession.post(f"{self._host}/api/v1/auth/web/login/{self._process_id}/{verify_code}")
+        r = self._websession.post(
+            f"{self._host}/api/v2/auth/web/login/processes/{self._process_id}/authenticator-verification",
+            json={"code": verify_code.strip()},
+            headers=self._tr_headers(),
+        )
         r.raise_for_status()
         self.save_websession()
 

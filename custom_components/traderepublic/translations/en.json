@@ -57,7 +57,7 @@
           "include_watchlist": "Include watchlist"
         },
         "data_description": {
-          "scan_interval": "How often to refresh portfolio data. Minimum 300 s. Default is 3600 s (1 h)."
+          "scan_interval": "How often to refresh portfolio data. Minimum 3600 s. Default is 21600 s (6 h)."
         }
       }
     }

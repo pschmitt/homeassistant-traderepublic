@@ -195,24 +195,31 @@ class TradeRepublicApiClient:
     async def _fetch_transactions(self, tr) -> list[dict[str, Any]]:
         from .const import MAX_TRANSACTIONS
 
+        all_items: list[dict[str, Any]] = []
+        after = None
+
         try:
-            subscription_id = await tr.timeline_transactions()
-            _subscription_id, subscription, response = await asyncio.wait_for(
-                tr.recv(), DEFAULT_TIMEOUT
-            )
-            await tr.unsubscribe(subscription_id)
+            while len(all_items) < MAX_TRANSACTIONS:
+                subscription_id = await tr.timeline_transactions(after=after)
+                _subscription_id, subscription, response = await asyncio.wait_for(
+                    tr.recv(), DEFAULT_TIMEOUT
+                )
+                await tr.unsubscribe(subscription_id)
+
+                if subscription.get("type") != "timelineTransactions":
+                    _LOGGER.debug("Unexpected transaction subscription response: %s", subscription)
+                    break
+
+                items = response.get("items", [])
+                all_items.extend(items)
+
+                after = response.get("cursors", {}).get("after")
+                if not after or not items:
+                    break
         except Exception as exc:
             _LOGGER.warning("Failed to fetch Trade Republic transactions: %s", exc)
-            return []
 
-        if subscription.get("type") != "timelineTransactions":
-            _LOGGER.debug("Unexpected transaction subscription response: %s", subscription)
-            return []
-
-        return [
-            _serialize_transaction(item)
-            for item in response.get("items", [])[:MAX_TRANSACTIONS]
-        ]
+        return [_serialize_transaction(item) for item in all_items[:MAX_TRANSACTIONS]]
 
     async def _build_positions(
         self,

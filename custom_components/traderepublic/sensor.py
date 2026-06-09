@@ -123,11 +123,13 @@ class TradeRepublicPortfolioSensor(TradeRepublicEntity, SensorEntity):
         data = self.coordinator.data
         if data is None:
             return {}
-        return {
+        attrs: dict[str, Any] = {
             "positions": len(data.positions),
             "cash_currency": data.cash_currency,
-            "transactions": data.transactions,
         }
+        if self._metric == "cash":
+            attrs["transactions"] = data.transactions
+        return attrs
 
 
 class TradeRepublicPositionSensor(TradeRepublicEntity, SensorEntity):
