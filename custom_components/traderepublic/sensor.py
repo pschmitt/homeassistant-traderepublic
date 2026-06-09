@@ -67,6 +67,7 @@ class TradeRepublicPortfolioSensor(TradeRepublicEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_state_class = SensorStateClass.TOTAL
     _attr_suggested_display_precision = 2
+    _unrecorded_attributes = frozenset({"transactions"})
 
     def __init__(
         self,
@@ -125,6 +126,7 @@ class TradeRepublicPortfolioSensor(TradeRepublicEntity, SensorEntity):
         return {
             "positions": len(data.positions),
             "cash_currency": data.cash_currency,
+            "transactions": data.transactions,
         }
 
 
@@ -135,6 +137,7 @@ class TradeRepublicPositionSensor(TradeRepublicEntity, SensorEntity):
     _attr_state_class = SensorStateClass.TOTAL
     _attr_suggested_display_precision = 2
     _attr_icon = "mdi:file-chart-outline"
+    _unrecorded_attributes = frozenset({"transactions"})
 
     def __init__(
         self,
@@ -182,4 +185,5 @@ class TradeRepublicPositionSensor(TradeRepublicEntity, SensorEntity):
                 if position.gain_loss_percent is not None
                 else None
             ),
+            "transactions": position.transactions,
         }

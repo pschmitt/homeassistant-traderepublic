@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
@@ -22,6 +23,7 @@ from .exceptions import (
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT = 12
+ISIN_RE = re.compile(r"\b[A-Z]{2}[A-Z0-9]{9}[0-9]\b")
 
 
 @dataclass(slots=True)
@@ -38,6 +40,7 @@ class TradeRepublicPosition:
     gain_loss: Decimal
     gain_loss_percent: Decimal | None
     currency: str = "EUR"
+    transactions: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -53,6 +56,7 @@ class TradeRepublicPortfolioData:
     gain_loss: Decimal
     gain_loss_percent: Decimal | None
     positions: dict[str, TradeRepublicPosition] = field(default_factory=dict)
+    transactions: list[dict[str, Any]] = field(default_factory=list)
 
 
 class TradeRepublicApiClient:
@@ -158,7 +162,8 @@ class TradeRepublicApiClient:
                         if "netSize" in position and Decimal(str(position.get("netSize", "0"))) > 0
                     )
 
-            positions = await self._build_positions(tr, raw_positions)
+            transactions = await self._fetch_transactions(tr)
+            positions = await self._build_positions(tr, raw_positions, transactions)
             cash_amount = _decimal(raw_cash[0].get("amount")) if raw_cash else Decimal("0")
             cash_currency = raw_cash[0].get("currencyId", "EUR") if raw_cash else "EUR"
             total_net_value = sum((p.net_value for p in positions.values()), Decimal("0"))
@@ -182,14 +187,38 @@ class TradeRepublicApiClient:
                 gain_loss=gain_loss.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
                 gain_loss_percent=gain_loss_percent,
                 positions=positions,
+                transactions=transactions,
             )
         finally:
             await tr.close()
+
+    async def _fetch_transactions(self, tr) -> list[dict[str, Any]]:
+        from .const import MAX_TRANSACTIONS
+
+        try:
+            subscription_id = await tr.timeline_transactions()
+            _subscription_id, subscription, response = await asyncio.wait_for(
+                tr.recv(), DEFAULT_TIMEOUT
+            )
+            await tr.unsubscribe(subscription_id)
+        except Exception as exc:
+            _LOGGER.warning("Failed to fetch Trade Republic transactions: %s", exc)
+            return []
+
+        if subscription.get("type") != "timelineTransactions":
+            _LOGGER.debug("Unexpected transaction subscription response: %s", subscription)
+            return []
+
+        return [
+            _serialize_transaction(item)
+            for item in response.get("items", [])[:MAX_TRANSACTIONS]
+        ]
 
     async def _build_positions(
         self,
         tr,
         raw_positions: list[dict[str, Any]],
+        transactions: list[dict[str, Any]],
     ) -> dict[str, TradeRepublicPosition]:
         positions_by_isin: dict[str, dict[str, Any]] = {}
         for position in raw_positions:
@@ -260,6 +289,11 @@ class TradeRepublicApiClient:
                 buy_cost=buy_cost,
                 gain_loss=gain_loss,
                 gain_loss_percent=gain_loss_percent,
+                transactions=[
+                    transaction
+                    for transaction in transactions
+                    if transaction.get("isin") == isin
+                ],
             )
         return result
 
@@ -312,3 +346,32 @@ def _decimal(value: Any) -> Decimal:
     if value is None or value == "":
         return Decimal("0")
     return Decimal(str(value))
+
+
+def _serialize_transaction(item: dict[str, Any]) -> dict[str, Any]:
+    amount = item.get("amount") or {}
+    return {
+        "id": item.get("id"),
+        "timestamp": item.get("timestamp"),
+        "title": item.get("title"),
+        "subtitle": item.get("subtitle"),
+        "event_type": item.get("eventType"),
+        "amount": amount.get("value"),
+        "currency": amount.get("currency"),
+        "isin": _find_isin(item),
+    }
+
+
+def _find_isin(value: Any) -> str | None:
+    if isinstance(value, str):
+        match = ISIN_RE.search(value)
+        return match.group(0) if match else None
+    if isinstance(value, dict):
+        for item in value.values():
+            if found := _find_isin(item):
+                return found
+    if isinstance(value, list):
+        for item in value:
+            if found := _find_isin(item):
+                return found
+    return None

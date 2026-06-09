@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntry
 
 from .api import TradeRepublicApiClient
 from .const import (
@@ -58,3 +59,13 @@ async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> 
 async def async_update_listener(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
     """Reload when options change."""
     await hass.config_entries.async_reload(config_entry.entry_id)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    device_entry: DeviceEntry,
+) -> bool:
+    """Allow removing stale devices created by older integration versions."""
+    del hass, config_entry
+    return any(identifier[0] == DOMAIN for identifier in device_entry.identifiers)

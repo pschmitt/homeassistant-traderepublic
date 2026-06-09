@@ -16,7 +16,7 @@
         "data_description": {
           "phone_number": "Trade Republic phone number in international format, for example `+49123456789`.",
           "pin": "Your Trade Republic app PIN.",
-          "cookies_file": "Optional path to the pytr cookie jar. Leave empty to use `/config/.pytr/cookies.<phone>.txt`.",
+          "cookies_file": "Optional path to the pytr cookie jar. Leave empty to use `/config/.pytr/cookies` followed by the configured phone number.",
           "locale": "Two-letter locale sent to Trade Republic, such as `de` or `en`.",
           "waf_token": "Use `awswaf`, `playwright`, or paste an existing AWS WAF token. `awswaf` is the Home Assistant default because Playwright is not bundled.",
           "include_watchlist": "Include watchlist instruments only when they also have a positive position."
