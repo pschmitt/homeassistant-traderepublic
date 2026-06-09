@@ -8,9 +8,10 @@ from homeassistant.core import HomeAssistant
 from .api import TradeRepublicApiClient
 from .const import (
     CONF_COOKIES_FILE,
-    CONF_CREDENTIALS_FILE,
     CONF_INCLUDE_WATCHLIST,
     CONF_LOCALE,
+    CONF_PHONE_NUMBER,
+    CONF_PIN,
     CONF_WAF_TOKEN,
     DEFAULT_LOCALE,
     DEFAULT_WAF_TOKEN,
@@ -23,7 +24,8 @@ from .coordinator import TradeRepublicCoordinator
 async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     """Set up Trade Republic from a config entry."""
     client = TradeRepublicApiClient(
-        credentials_file=config_entry.data[CONF_CREDENTIALS_FILE],
+        phone_number=config_entry.data[CONF_PHONE_NUMBER],
+        pin=config_entry.data[CONF_PIN],
         cookies_file=config_entry.data.get(CONF_COOKIES_FILE),
         locale=config_entry.data.get(CONF_LOCALE, DEFAULT_LOCALE),
         waf_token=config_entry.data.get(CONF_WAF_TOKEN, DEFAULT_WAF_TOKEN),

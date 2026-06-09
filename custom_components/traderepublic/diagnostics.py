@@ -6,9 +6,9 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_COOKIES_FILE, CONF_CREDENTIALS_FILE, CONF_WAF_TOKEN, DOMAIN
+from .const import CONF_COOKIES_FILE, CONF_PHONE_NUMBER, CONF_PIN, CONF_WAF_TOKEN, DOMAIN
 
-TO_REDACT = {CONF_CREDENTIALS_FILE, CONF_COOKIES_FILE, CONF_WAF_TOKEN, "account_id"}
+TO_REDACT = {CONF_PHONE_NUMBER, CONF_PIN, CONF_COOKIES_FILE, CONF_WAF_TOKEN, "account_id"}
 
 
 async def async_get_config_entry_diagnostics(

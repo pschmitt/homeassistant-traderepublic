@@ -61,13 +61,15 @@ class TradeRepublicApiClient:
     def __init__(
         self,
         *,
-        credentials_file: str,
+        phone_number: str,
+        pin: str,
         cookies_file: str | None = None,
         locale: str = DEFAULT_LOCALE,
         waf_token: str = DEFAULT_WAF_TOKEN,
         include_watchlist: bool = False,
     ) -> None:
-        self.credentials_file = credentials_file
+        self.phone_number = phone_number
+        self.pin = pin
         self.cookies_file = cookies_file or None
         self.locale = locale
         self.waf_token = waf_token
@@ -75,43 +77,32 @@ class TradeRepublicApiClient:
 
     def account_id(self) -> str:
         """Return a stable account id derived from the configured phone number."""
-        phone, _pin = self._read_credentials()
-        return phone
-
-    def _read_credentials(self) -> tuple[str, str]:
-        path = Path(self.credentials_file).expanduser()
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except OSError as exc:
-            raise TradeRepublicAuthError(f"Cannot read credentials file {path}: {exc}") from exc
-
-        if len(lines) < 2 or not lines[0].strip() or not lines[1].strip():
-            raise TradeRepublicAuthError(
-                f"Credentials file {path} must contain phone number and PIN on separate lines"
-            )
-        return lines[0].strip(), lines[1].strip()
+        return self.phone_number
 
     def _new_tr(self):
-        from pytr.api import TradeRepublicApi
+        from .vendor.pytr.api import TradeRepublicApi
 
-        phone_no, pin = self._read_credentials()
         cookies_file = (
             Path(self.cookies_file).expanduser()
             if self.cookies_file
-            else Path(self.credentials_file).expanduser().parent / f"cookies.{phone_no}.txt"
+            else Path("/config/.pytr") / f"cookies.{self.phone_number}.txt"
         )
+        cookies_file.parent.mkdir(parents=True, exist_ok=True)
         return TradeRepublicApi(
-            phone_no=phone_no,
-            pin=pin,
+            phone_no=self.phone_number,
+            pin=self.pin,
             locale=self.locale,
             save_cookies=True,
-            credentials_file=str(Path(self.credentials_file).expanduser()),
             cookies_file=str(cookies_file),
             waf_token=self.waf_token,
         )
 
     def validate(self) -> str:
-        """Validate local credentials enough to create a config entry."""
+        """Validate credentials enough to create a config entry."""
+        if not self.phone_number.startswith("+"):
+            raise TradeRepublicAuthError("Phone number must use international format")
+        if not self.pin:
+            raise TradeRepublicAuthError("PIN must not be empty")
         return self.account_id()
 
     def fetch_data(self) -> TradeRepublicPortfolioData:

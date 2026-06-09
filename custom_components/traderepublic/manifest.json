@@ -11,11 +11,8 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/pschmitt/homeassistant-traderepublic/issues",
   "loggers": [
-    "custom_components.traderepublic",
-    "pytr"
+    "custom_components.traderepublic"
   ],
-  "requirements": [
-    "pytr==0.4.9"
-  ],
+  "requirements": [],
   "version": "0.1.0"
 }

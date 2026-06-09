@@ -3,9 +3,10 @@
     "step": {
       "user": {
         "title": "Connect Trade Republic",
-        "description": "Use pytr credentials and web-session cookies to expose your Trade Republic portfolio in Home Assistant. The credentials file must contain the phone number and PIN on separate lines.",
+        "description": "Enter your Trade Republic phone number and PIN. pytr stores only the reusable web-session cookies on disk; your login credentials are stored in Home Assistant's config entry.",
         "data": {
-          "credentials_file": "Credentials file",
+          "phone_number": "Phone number",
+          "pin": "PIN",
           "cookies_file": "Cookies file",
           "locale": "Locale",
           "waf_token": "WAF token method or token",
@@ -13,18 +14,20 @@
           "name": "Account name"
         },
         "data_description": {
-          "credentials_file": "Path to the pytr credentials file, for example `/config/.pytr/credentials`.",
-          "cookies_file": "Optional path to the pytr cookie jar. Leave empty to use `cookies.<phone>.txt` next to the configured credentials file.",
+          "phone_number": "Trade Republic phone number in international format, for example `+49123456789`.",
+          "pin": "Your Trade Republic app PIN.",
+          "cookies_file": "Optional path to the pytr cookie jar. Leave empty to use `/config/.pytr/cookies.<phone>.txt`.",
           "locale": "Two-letter locale sent to Trade Republic, such as `de` or `en`.",
-          "waf_token": "Use `playwright`, `awswaf`, or paste an existing AWS WAF token. `playwright` is pytr's default.",
+          "waf_token": "Use `awswaf`, `playwright`, or paste an existing AWS WAF token. `awswaf` is the Home Assistant default because Playwright is not bundled.",
           "include_watchlist": "Include watchlist instruments only when they also have a positive position."
         }
       },
       "reconfigure": {
         "title": "Reconfigure Trade Republic",
-        "description": "Update the pytr paths or web-login settings.",
+        "description": "Update your Trade Republic login and web-session settings. Leave the PIN blank to keep the current value.",
         "data": {
-          "credentials_file": "Credentials file",
+          "phone_number": "Phone number",
+          "pin": "PIN (leave blank to keep current)",
           "cookies_file": "Cookies file",
           "locale": "Locale",
           "waf_token": "WAF token method or token",
@@ -35,7 +38,7 @@
     },
     "error": {
       "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
-      "invalid_auth": "Could not read or validate the pytr credentials.",
+      "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
       "invalid_code": "Trade Republic rejected the verification code.",
       "required": "Enter the verification code or request SMS/start a new login.",
       "unknown": "Unexpected error. Check the logs for details."
@@ -83,7 +86,7 @@
     },
     "auth_failed": {
       "title": "Trade Republic authentication failed for {account_name}",
-      "description": "Home Assistant could not read or use the pytr credentials for **{account_name}**. Check the configured credentials file and PIN."
+      "description": "Home Assistant could not authenticate to Trade Republic for **{account_name}**. Check the configured phone number and PIN."
     }
   }
 }

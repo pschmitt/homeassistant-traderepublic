@@ -23,11 +23,11 @@ from homeassistant.helpers.selector import (
 from .api import TradeRepublicApiClient
 from .const import (
     CONF_COOKIES_FILE,
-    CONF_CREDENTIALS_FILE,
     CONF_INCLUDE_WATCHLIST,
     CONF_LOCALE,
+    CONF_PHONE_NUMBER,
+    CONF_PIN,
     CONF_WAF_TOKEN,
-    DEFAULT_CREDENTIALS_FILE,
     DEFAULT_LOCALE,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_WAF_TOKEN,
@@ -41,7 +41,8 @@ _LOGGER = logging.getLogger(__name__)
 
 async def _validate(hass: HomeAssistant, data: dict[str, Any]) -> str:
     client = TradeRepublicApiClient(
-        credentials_file=data[CONF_CREDENTIALS_FILE],
+        phone_number=data[CONF_PHONE_NUMBER],
+        pin=data[CONF_PIN],
         cookies_file=data.get(CONF_COOKIES_FILE),
         locale=data.get(CONF_LOCALE, DEFAULT_LOCALE),
         waf_token=data.get(CONF_WAF_TOKEN, DEFAULT_WAF_TOKEN),
@@ -50,11 +51,16 @@ async def _validate(hass: HomeAssistant, data: dict[str, Any]) -> str:
     return await hass.async_add_executor_job(client.validate)
 
 
-def _schema(defaults: dict[str, Any], *, show_name: bool = True) -> vol.Schema:
+def _schema(
+    defaults: dict[str, Any],
+    *,
+    show_name: bool = True,
+    pin_required: bool = True,
+) -> vol.Schema:
     fields: dict[vol.Marker, Any] = {
         vol.Required(
-            CONF_CREDENTIALS_FILE,
-            default=defaults.get(CONF_CREDENTIALS_FILE, DEFAULT_CREDENTIALS_FILE),
+            CONF_PHONE_NUMBER,
+            default=defaults.get(CONF_PHONE_NUMBER, ""),
         ): TextSelector(),
         vol.Optional(
             CONF_COOKIES_FILE,
@@ -73,6 +79,14 @@ def _schema(defaults: dict[str, Any], *, show_name: bool = True) -> vol.Schema:
             default=defaults.get(CONF_INCLUDE_WATCHLIST, False),
         ): BooleanSelector(),
     }
+    if pin_required:
+        fields[vol.Required(CONF_PIN)] = TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        )
+    else:
+        fields[vol.Optional(CONF_PIN)] = TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        )
     if show_name:
         fields[vol.Optional(CONF_NAME, default=defaults.get(CONF_NAME, "Trade Republic"))] = (
             TextSelector()
@@ -98,7 +112,8 @@ class TradeRepublicConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             data = {
-                CONF_CREDENTIALS_FILE: user_input[CONF_CREDENTIALS_FILE],
+                CONF_PHONE_NUMBER: user_input[CONF_PHONE_NUMBER].strip(),
+                CONF_PIN: user_input[CONF_PIN],
                 CONF_COOKIES_FILE: user_input.get(CONF_COOKIES_FILE) or "",
                 CONF_LOCALE: user_input.get(CONF_LOCALE, DEFAULT_LOCALE),
                 CONF_WAF_TOKEN: user_input.get(CONF_WAF_TOKEN, DEFAULT_WAF_TOKEN),
@@ -135,7 +150,8 @@ class TradeRepublicConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             data = {
-                CONF_CREDENTIALS_FILE: user_input[CONF_CREDENTIALS_FILE],
+                CONF_PHONE_NUMBER: user_input[CONF_PHONE_NUMBER].strip(),
+                CONF_PIN: user_input.get(CONF_PIN) or entry.data[CONF_PIN],
                 CONF_COOKIES_FILE: user_input.get(CONF_COOKIES_FILE) or "",
                 CONF_LOCALE: user_input.get(CONF_LOCALE, DEFAULT_LOCALE),
                 CONF_WAF_TOKEN: user_input.get(CONF_WAF_TOKEN, DEFAULT_WAF_TOKEN),
@@ -157,7 +173,10 @@ class TradeRepublicConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=_schema({**entry.data, CONF_NAME: entry.title}),
+            data_schema=_schema(
+                {**entry.data, CONF_PIN: "", CONF_NAME: entry.title},
+                pin_required=False,
+            ),
             errors=errors,
         )
 

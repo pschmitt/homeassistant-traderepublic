@@ -11,13 +11,13 @@ from homeassistant.data_entry_flow import FlowResult
 from .api import TradeRepublicApiClient
 from .const import (
     CONF_COOKIES_FILE,
-    CONF_CREDENTIALS_FILE,
     CONF_INCLUDE_WATCHLIST,
     CONF_LOCALE,
+    CONF_PHONE_NUMBER,
+    CONF_PIN,
     CONF_WAF_TOKEN,
     DEFAULT_LOCALE,
     DEFAULT_WAF_TOKEN,
-    DOMAIN,
 )
 from .exceptions import TradeRepublicAuthError, TradeRepublicConnectionError
 
@@ -116,7 +116,8 @@ class TradeRepublicLoginRepairFlow(RepairsFlow):
         if entry is None:
             raise TradeRepublicAuthError("Config entry no longer exists")
         return TradeRepublicApiClient(
-            credentials_file=entry.data[CONF_CREDENTIALS_FILE],
+            phone_number=entry.data[CONF_PHONE_NUMBER],
+            pin=entry.data[CONF_PIN],
             cookies_file=entry.data.get(CONF_COOKIES_FILE),
             locale=entry.data.get(CONF_LOCALE, DEFAULT_LOCALE),
             waf_token=entry.data.get(CONF_WAF_TOKEN, DEFAULT_WAF_TOKEN),
