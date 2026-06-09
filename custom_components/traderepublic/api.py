@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import datetime
 import logging
 import re
 from dataclasses import dataclass, field
@@ -387,7 +388,7 @@ def _serialize_transaction(item: dict[str, Any]) -> dict[str, Any]:
     amount = item.get("amount") or {}
     return {
         "id": item.get("id"),
-        "timestamp": item.get("timestamp"),
+        "timestamp": _ts_to_ms(item.get("timestamp")),
         "title": item.get("title"),
         "subtitle": item.get("subtitle"),
         "event_type": item.get("eventType"),
@@ -395,6 +396,25 @@ def _serialize_transaction(item: dict[str, Any]) -> dict[str, Any]:
         "currency": amount.get("currency"),
         "isin": _find_isin(item),
     }
+
+
+def _ts_to_ms(value: Any) -> int | None:
+    """Convert a TR timestamp to Unix milliseconds.
+
+    TR returns ISO-8601 strings (e.g. "2026-06-09T13:48:38.262+0000").
+    The dashboard templates expect a numeric Unix-ms value so that the
+    ``t.timestamp > 1e10`` guard works correctly.
+    """
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        # Already numeric — assume ms if > 1e10, else s→ms.
+        return int(value) if value > 1e10 else int(value * 1000)
+    try:
+        ts = value.replace("Z", "+00:00")
+        return int(datetime.datetime.fromisoformat(ts).timestamp() * 1000)
+    except Exception:
+        return None
 
 
 def _find_isin(value: Any) -> str | None:
