@@ -1,0 +1,21 @@
+{
+  "domain": "traderepublic",
+  "name": "Trade Republic",
+  "codeowners": [
+    "@pschmitt"
+  ],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/pschmitt/homeassistant-traderepublic",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/pschmitt/homeassistant-traderepublic/issues",
+  "loggers": [
+    "custom_components.traderepublic",
+    "pytr"
+  ],
+  "requirements": [
+    "pytr==0.4.9"
+  ],
+  "version": "0.1.0"
+}

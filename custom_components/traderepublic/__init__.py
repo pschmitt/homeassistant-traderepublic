@@ -1,0 +1,58 @@
+"""The Trade Republic integration."""
+
+from __future__ import annotations
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+
+from .api import TradeRepublicApiClient
+from .const import (
+    CONF_COOKIES_FILE,
+    CONF_CREDENTIALS_FILE,
+    CONF_INCLUDE_WATCHLIST,
+    CONF_LOCALE,
+    CONF_WAF_TOKEN,
+    DEFAULT_LOCALE,
+    DEFAULT_WAF_TOKEN,
+    DOMAIN,
+    PLATFORMS,
+)
+from .coordinator import TradeRepublicCoordinator
+
+
+async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
+    """Set up Trade Republic from a config entry."""
+    client = TradeRepublicApiClient(
+        credentials_file=config_entry.data[CONF_CREDENTIALS_FILE],
+        cookies_file=config_entry.data.get(CONF_COOKIES_FILE),
+        locale=config_entry.data.get(CONF_LOCALE, DEFAULT_LOCALE),
+        waf_token=config_entry.data.get(CONF_WAF_TOKEN, DEFAULT_WAF_TOKEN),
+        include_watchlist=config_entry.options.get(
+            CONF_INCLUDE_WATCHLIST,
+            config_entry.data.get(CONF_INCLUDE_WATCHLIST, False),
+        ),
+    )
+    coordinator = TradeRepublicCoordinator(hass, client, config_entry)
+    await coordinator.async_config_entry_first_refresh()
+
+    hass.data.setdefault(DOMAIN, {})[config_entry.entry_id] = {
+        "client": client,
+        "coordinator": coordinator,
+    }
+
+    await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
+    config_entry.async_on_unload(config_entry.add_update_listener(async_update_listener))
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
+    """Unload a Trade Republic config entry."""
+    unload_ok = await hass.config_entries.async_unload_platforms(config_entry, PLATFORMS)
+    if unload_ok:
+        hass.data[DOMAIN].pop(config_entry.entry_id)
+    return unload_ok
+
+
+async def async_update_listener(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
+    """Reload when options change."""
+    await hass.config_entries.async_reload(config_entry.entry_id)

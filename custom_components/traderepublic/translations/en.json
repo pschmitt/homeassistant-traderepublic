@@ -1,0 +1,89 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Trade Republic",
+        "description": "Use pytr credentials and web-session cookies to expose your Trade Republic portfolio in Home Assistant. The credentials file must contain the phone number and PIN on separate lines.",
+        "data": {
+          "credentials_file": "Credentials file",
+          "cookies_file": "Cookies file",
+          "locale": "Locale",
+          "waf_token": "WAF token method or token",
+          "include_watchlist": "Include watchlist",
+          "name": "Account name"
+        },
+        "data_description": {
+          "credentials_file": "Path to the pytr credentials file, for example `/home/pschmitt/.pytr/credentials`.",
+          "cookies_file": "Optional path to the pytr cookie jar. Leave empty to use pytr's default `~/.pytr/cookies.<phone>.txt` for the Home Assistant runtime user.",
+          "locale": "Two-letter locale sent to Trade Republic, such as `de` or `en`.",
+          "waf_token": "Use `playwright`, `awswaf`, or paste an existing AWS WAF token. `playwright` is pytr's default.",
+          "include_watchlist": "Include watchlist instruments only when they also have a positive position."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Trade Republic",
+        "description": "Update the pytr paths or web-login settings.",
+        "data": {
+          "credentials_file": "Credentials file",
+          "cookies_file": "Cookies file",
+          "locale": "Locale",
+          "waf_token": "WAF token method or token",
+          "include_watchlist": "Include watchlist",
+          "name": "Account name"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
+      "invalid_auth": "Could not read or validate the pytr credentials.",
+      "invalid_code": "Trade Republic rejected the verification code.",
+      "required": "Enter the verification code or request SMS/start a new login.",
+      "unknown": "Unexpected error. Check the logs for details."
+    },
+    "abort": {
+      "already_configured": "This Trade Republic account is already configured.",
+      "reconfigure_successful": "Configuration updated successfully."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Trade Republic options",
+        "data": {
+          "scan_interval": "Update interval (seconds)",
+          "include_watchlist": "Include watchlist"
+        },
+        "data_description": {
+          "scan_interval": "How often to refresh portfolio data. Minimum 300 s. Default is 3600 s (1 h)."
+        }
+      }
+    }
+  },
+  "issues": {
+    "login_required": {
+      "title": "Trade Republic login required for {account_name}",
+      "description": "Home Assistant cannot refresh **{account_name}** because Trade Republic requires a web login with 2FA.",
+      "fix_flow": {
+        "step": {
+          "start": {
+            "title": "Start Trade Republic web login",
+            "description": "Submit to start a pytr web login. This should trigger a Trade Republic notification on your phone."
+          },
+          "code": {
+            "title": "Enter Trade Republic verification code",
+            "description": "Enter the code from the Trade Republic app notification. Countdown before SMS is available: {countdown} seconds.\n\nEnable **Request SMS** to ask Trade Republic to send the code by SMS. Enable **Start new web login** to trigger a fresh phone notification.",
+            "data": {
+              "verification_code": "Verification code",
+              "request_sms": "Request SMS",
+              "restart_login": "Start new web login"
+            }
+          }
+        }
+      }
+    },
+    "auth_failed": {
+      "title": "Trade Republic authentication failed for {account_name}",
+      "description": "Home Assistant could not read or use the pytr credentials for **{account_name}**. Check the configured credentials file and PIN."
+    }
+  }
+}
