@@ -29,3 +29,6 @@ separate lines:
 +49123456789
 1234
 ```
+
+On Home Assistant OS, store it outside Git-tracked config, for example
+`/config/.pytr/credentials`, with mode `0600`.

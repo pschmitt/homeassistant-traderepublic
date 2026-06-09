@@ -95,13 +95,18 @@ class TradeRepublicApiClient:
         from pytr.api import TradeRepublicApi
 
         phone_no, pin = self._read_credentials()
+        cookies_file = (
+            Path(self.cookies_file).expanduser()
+            if self.cookies_file
+            else Path(self.credentials_file).expanduser().parent / f"cookies.{phone_no}.txt"
+        )
         return TradeRepublicApi(
             phone_no=phone_no,
             pin=pin,
             locale=self.locale,
             save_cookies=True,
             credentials_file=str(Path(self.credentials_file).expanduser()),
-            cookies_file=str(Path(self.cookies_file).expanduser()) if self.cookies_file else None,
+            cookies_file=str(cookies_file),
             waf_token=self.waf_token,
         )
 

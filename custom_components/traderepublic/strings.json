@@ -13,8 +13,8 @@
           "name": "Account name"
         },
         "data_description": {
-          "credentials_file": "Path to the pytr credentials file, for example `/home/pschmitt/.pytr/credentials`.",
-          "cookies_file": "Optional path to the pytr cookie jar. Leave empty to use pytr's default `~/.pytr/cookies.<phone>.txt` for the Home Assistant runtime user.",
+          "credentials_file": "Path to the pytr credentials file, for example `/config/.pytr/credentials`.",
+          "cookies_file": "Optional path to the pytr cookie jar. Leave empty to use `cookies.<phone>.txt` next to the configured credentials file.",
           "locale": "Two-letter locale sent to Trade Republic, such as `de` or `en`.",
           "waf_token": "Use `playwright`, `awswaf`, or paste an existing AWS WAF token. `playwright` is pytr's default.",
           "include_watchlist": "Include watchlist instruments only when they also have a positive position."

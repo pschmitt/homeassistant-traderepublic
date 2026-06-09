@@ -13,7 +13,7 @@ CONF_INCLUDE_WATCHLIST = "include_watchlist"
 CONF_LOCALE = "locale"
 CONF_WAF_TOKEN = "waf_token"
 
-DEFAULT_CREDENTIALS_FILE = "/home/pschmitt/.pytr/credentials"
+DEFAULT_CREDENTIALS_FILE = "/config/.pytr/credentials"
 DEFAULT_LOCALE = "de"
 DEFAULT_SCAN_INTERVAL = 3600
 DEFAULT_WAF_TOKEN = "playwright"
