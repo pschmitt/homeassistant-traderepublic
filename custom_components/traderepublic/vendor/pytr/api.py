@@ -311,6 +311,52 @@ class TradeRepublicApi:
         r.raise_for_status()
         self.save_websession()
 
+    def poll_weblogin(self) -> bool:
+        """Check whether the pending push-notification login was approved.
+
+        The TR web app polls GET /api/v2/auth/web/login/processes/{processId}
+        after sending the push notification.  When the user taps Approve in the
+        TR app, the response changes and the session cookies become
+        authenticated.
+
+        Returns True when approved and session saved, False when still
+        pending.  Raises ValueError on expired/denied process.
+        """
+        if not self._process_id or not self._websession:
+            raise ValueError("Initiate web login first.")
+
+        r = self._websession.get(
+            f"{self._host}/api/v2/auth/web/login/processes/{self._process_id}",
+            headers=self._tr_headers(),
+        )
+        self.log.debug(f"poll_weblogin: status={r.status_code} body={r.text[:500]}")
+
+        # Still pending: not yet authenticated.
+        if r.status_code in (401, 403):
+            return False
+
+        if r.status_code == 404:
+            raise ValueError("Login process not found (expired?)")
+
+        try:
+            j = r.json()
+        except Exception:
+            j = {}
+
+        errors = j.get("errors") or []
+        error_code = errors[0].get("errorCode", "") if errors else j.get("errorCode", "")
+
+        if error_code in ("PROCESS_GONE", "NOT_FOUND"):
+            raise ValueError(f"Login process no longer valid: {error_code}")
+
+        if error_code:
+            self.log.debug(f"poll_weblogin: unhandled errorCode={error_code!r}, treating as pending")
+            return False
+
+        r.raise_for_status()
+        self.save_websession()
+        return True
+
     def save_websession(self):
         if self._save_cookies:
             # Saves session cookies too (expirydate=0).

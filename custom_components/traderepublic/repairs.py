@@ -94,14 +94,16 @@ class TradeRepublicLoginRepairFlow(RepairsFlow):
                     await self._reload_entry()
                     return self.async_create_entry(title="", data={})
             else:
-                # Push-notification approval path: check whether the user has
-                # already tapped Approve in the TR app.
+                # Push-notification approval path: poll processId status.
                 try:
                     approved = await self._hass.async_add_executor_job(
                         self._require_client().verify_login
                     )
                 except TradeRepublicLoginRequired:
                     errors["base"] = "cannot_connect"
+                except TradeRepublicAuthError:
+                    # Process expired or denied — restart login.
+                    errors["base"] = "invalid_auth"
                 except TradeRepublicConnectionError:
                     errors["base"] = "cannot_connect"
                 else:
