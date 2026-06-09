@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import time
 from datetime import timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
@@ -11,7 +16,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import TradeRepublicApiClient, TradeRepublicPortfolioData
+from .api import (
+    TradeRepublicApiClient,
+    TradeRepublicPortfolioData,
+    TradeRepublicPosition,
+)
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, REPAIR_AUTH_FAILED, REPAIR_LOGIN_REQUIRED
 from .exceptions import (
     TradeRepublicAuthError,
@@ -20,6 +29,10 @@ from .exceptions import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+_CACHE_DIR = Path("/config/.pytr")
+# Serve cached data for up to 48 h before treating stale cache as unavailable.
+_CACHE_MAX_AGE = 48 * 3600
 
 
 class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]):
@@ -41,6 +54,45 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         )
         self.client = client
         self.config_entry = config_entry
+        safe_phone = client.phone_number.replace("+", "").replace(" ", "")
+        self._cache_file = _CACHE_DIR / f"cache.{safe_phone}.json"
+
+    # ------------------------------------------------------------------
+    # Cache helpers (run in executor — plain file I/O)
+    # ------------------------------------------------------------------
+
+    def _save_cache(self, data: TradeRepublicPortfolioData) -> None:
+        _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "timestamp": time.time(),
+            "data": _serialize_portfolio(data),
+        }
+        try:
+            self._cache_file.write_text(json.dumps(payload))
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning("Failed to persist Trade Republic cache: %s", exc)
+
+    def _load_cache(self) -> TradeRepublicPortfolioData | None:
+        if not self._cache_file.exists():
+            return None
+        try:
+            payload = json.loads(self._cache_file.read_text())
+            age = time.time() - payload["timestamp"]
+            if age > _CACHE_MAX_AGE:
+                _LOGGER.debug("Trade Republic cache is %d h old — ignoring", int(age / 3600))
+                return None
+            _LOGGER.info(
+                "Trade Republic: using cached portfolio data (age %.0f min)",
+                age / 60,
+            )
+            return _deserialize_portfolio(payload["data"])
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning("Failed to load Trade Republic cache: %s", exc)
+            return None
+
+    # ------------------------------------------------------------------
+    # Core update
+    # ------------------------------------------------------------------
 
     async def _async_update_data(self) -> TradeRepublicPortfolioData:
         login_issue = f"{REPAIR_LOGIN_REQUIRED}_{self.config_entry.entry_id}"
@@ -50,6 +102,27 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         try:
             data = await self.hass.async_add_executor_job(self.client.fetch_data)
         except TradeRepublicLoginRequired as err:
+            # Try to return cached data so sensors stay active across restarts.
+            cached = await self.hass.async_add_executor_job(self._load_cache)
+            if cached is not None:
+                _LOGGER.info(
+                    "Trade Republic session expired for %s — serving cached data "
+                    "and raising repair issue.",
+                    name,
+                )
+                ir.async_delete_issue(self.hass, DOMAIN, auth_issue)
+                ir.async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    login_issue,
+                    is_fixable=True,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key=REPAIR_LOGIN_REQUIRED,
+                    translation_placeholders={"account_name": name},
+                    data={"entry_id": self.config_entry.entry_id},
+                )
+                return cached
+
             ir.async_delete_issue(self.hass, DOMAIN, auth_issue)
             ir.async_create_issue(
                 self.hass,
@@ -79,4 +152,80 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
 
         ir.async_delete_issue(self.hass, DOMAIN, login_issue)
         ir.async_delete_issue(self.hass, DOMAIN, auth_issue)
+        await self.hass.async_add_executor_job(self._save_cache, data)
         return data
+
+
+# ------------------------------------------------------------------
+# JSON serialisation helpers
+# ------------------------------------------------------------------
+
+
+def _d(value: Any) -> str | None:
+    """Decimal → string for JSON storage."""
+    return str(value) if value is not None else None
+
+
+def _serialize_portfolio(data: TradeRepublicPortfolioData) -> dict:
+    return {
+        "account_id": data.account_id,
+        "cash": _d(data.cash),
+        "cash_currency": data.cash_currency,
+        "total_net_value": _d(data.total_net_value),
+        "total_buy_cost": _d(data.total_buy_cost),
+        "total_value": _d(data.total_value),
+        "gain_loss": _d(data.gain_loss),
+        "gain_loss_percent": _d(data.gain_loss_percent),
+        "positions": {
+            isin: {
+                "isin": pos.isin,
+                "name": pos.name,
+                "quantity": _d(pos.quantity),
+                "price": _d(pos.price),
+                "average_buy_in": _d(pos.average_buy_in),
+                "net_value": _d(pos.net_value),
+                "buy_cost": _d(pos.buy_cost),
+                "gain_loss": _d(pos.gain_loss),
+                "gain_loss_percent": _d(pos.gain_loss_percent),
+                "currency": pos.currency,
+                "transactions": pos.transactions,
+            }
+            for isin, pos in data.positions.items()
+        },
+        "transactions": data.transactions,
+    }
+
+
+def _deserialize_portfolio(raw: dict) -> TradeRepublicPortfolioData:
+    positions = {
+        isin: TradeRepublicPosition(
+            isin=pos["isin"],
+            name=pos["name"],
+            quantity=Decimal(pos["quantity"]),
+            price=Decimal(pos["price"]),
+            average_buy_in=Decimal(pos["average_buy_in"]),
+            net_value=Decimal(pos["net_value"]),
+            buy_cost=Decimal(pos["buy_cost"]),
+            gain_loss=Decimal(pos["gain_loss"]),
+            gain_loss_percent=(
+                Decimal(pos["gain_loss_percent"]) if pos["gain_loss_percent"] is not None else None
+            ),
+            currency=pos.get("currency", "EUR"),
+            transactions=pos.get("transactions", []),
+        )
+        for isin, pos in raw["positions"].items()
+    }
+    return TradeRepublicPortfolioData(
+        account_id=raw["account_id"],
+        cash=Decimal(raw["cash"]),
+        cash_currency=raw["cash_currency"],
+        total_net_value=Decimal(raw["total_net_value"]),
+        total_buy_cost=Decimal(raw["total_buy_cost"]),
+        total_value=Decimal(raw["total_value"]),
+        gain_loss=Decimal(raw["gain_loss"]),
+        gain_loss_percent=(
+            Decimal(raw["gain_loss_percent"]) if raw["gain_loss_percent"] is not None else None
+        ),
+        positions=positions,
+        transactions=raw.get("transactions", []),
+    )
