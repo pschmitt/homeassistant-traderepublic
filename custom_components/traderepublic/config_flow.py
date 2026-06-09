@@ -62,6 +62,17 @@ def _schema(
             CONF_PHONE_NUMBER,
             default=defaults.get(CONF_PHONE_NUMBER, ""),
         ): TextSelector(),
+    }
+    if pin_required:
+        fields[vol.Required(CONF_PIN)] = TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        )
+    else:
+        fields[vol.Optional(CONF_PIN)] = TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        )
+    fields.update(
+        {
         vol.Optional(
             CONF_COOKIES_FILE,
             default=defaults.get(CONF_COOKIES_FILE, ""),
@@ -78,15 +89,8 @@ def _schema(
             CONF_INCLUDE_WATCHLIST,
             default=defaults.get(CONF_INCLUDE_WATCHLIST, False),
         ): BooleanSelector(),
-    }
-    if pin_required:
-        fields[vol.Required(CONF_PIN)] = TextSelector(
-            TextSelectorConfig(type=TextSelectorType.PASSWORD)
-        )
-    else:
-        fields[vol.Optional(CONF_PIN)] = TextSelector(
-            TextSelectorConfig(type=TextSelectorType.PASSWORD)
-        )
+        }
+    )
     if show_name:
         fields[vol.Optional(CONF_NAME, default=defaults.get(CONF_NAME, "Trade Republic"))] = (
             TextSelector()
