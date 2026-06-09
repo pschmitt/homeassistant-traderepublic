@@ -335,8 +335,32 @@ class TradeRepublicApiClient:
         except requests.exceptions.RequestException as exc:
             raise TradeRepublicConnectionError(str(exc)) from exc
 
+    def verify_login(self) -> bool:
+        """Return True when a pending push-notification login has been approved.
+
+        Calls settings() on the in-flight websession.  If the user has tapped
+        Approve in the TR app the session refresh succeeds and we persist the
+        cookies.  If not yet approved the 401 is swallowed and we return False
+        so the caller can ask the user to try again.
+        """
+        tr = getattr(self, "_pending_login", None)
+        if tr is None:
+            raise TradeRepublicLoginRequired("Start web login first")
+        try:
+            tr.settings()
+        except requests.exceptions.HTTPError as exc:
+            status = exc.response.status_code if exc.response is not None else None
+            if status in (401, 403):
+                return False
+            raise TradeRepublicConnectionError(str(exc)) from exc
+        except requests.exceptions.RequestException as exc:
+            raise TradeRepublicConnectionError(str(exc)) from exc
+        tr.save_websession()
+        self._pending_login = None
+        return True
+
     def complete_login(self, code: str) -> None:
-        """Complete the active web login with a verification code."""
+        """Complete the active web login with a verification code (SMS flow)."""
         tr = getattr(self, "_pending_login", None)
         if tr is None:
             raise TradeRepublicLoginRequired("Start web login first")
