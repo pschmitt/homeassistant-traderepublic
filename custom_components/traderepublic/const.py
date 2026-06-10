@@ -2,10 +2,24 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import STORAGE_DIR
 
 DOMAIN = "traderepublic"
 PLATFORMS: list[Platform] = [Platform.SENSOR]
+
+
+def storage_dir(hass: HomeAssistant) -> Path:
+    """Return the integration's storage directory (``.storage/traderepublic``)."""
+    return Path(hass.config.path(STORAGE_DIR, DOMAIN))
+
+
+def safe_phone(phone_number: str) -> str:
+    """Return a filesystem-safe token derived from a phone number."""
+    return phone_number.replace("+", "").replace(" ", "")
 
 CONF_COOKIES_FILE = "cookies_file"
 CONF_INCLUDE_WATCHLIST = "include_watchlist"

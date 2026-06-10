@@ -7,7 +7,6 @@ import logging
 import time
 from datetime import timedelta
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -21,7 +20,14 @@ from .api import (
     TradeRepublicPortfolioData,
     TradeRepublicPosition,
 )
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, REPAIR_AUTH_FAILED, REPAIR_LOGIN_REQUIRED
+from .const import (
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    REPAIR_AUTH_FAILED,
+    REPAIR_LOGIN_REQUIRED,
+    safe_phone,
+    storage_dir,
+)
 from .exceptions import (
     TradeRepublicAuthError,
     TradeRepublicConnectionError,
@@ -30,7 +36,6 @@ from .exceptions import (
 
 _LOGGER = logging.getLogger(__name__)
 
-_CACHE_DIR = Path("/config/.pytr")
 # Serve cached data for up to 48 h before treating stale cache as unavailable.
 _CACHE_MAX_AGE = 48 * 3600
 
@@ -54,15 +59,14 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         )
         self.client = client
         self.config_entry = config_entry
-        safe_phone = client.phone_number.replace("+", "").replace(" ", "")
-        self._cache_file = _CACHE_DIR / f"cache.{safe_phone}.json"
+        self._cache_file = storage_dir(hass) / f"cache.{safe_phone(client.phone_number)}.json"
 
     # ------------------------------------------------------------------
     # Cache helpers (run in executor — plain file I/O)
     # ------------------------------------------------------------------
 
     def _save_cache(self, data: TradeRepublicPortfolioData) -> None:
-        _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        self._cache_file.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "timestamp": time.time(),
             "data": _serialize_portfolio(data),

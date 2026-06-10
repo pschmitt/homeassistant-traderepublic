@@ -33,6 +33,7 @@ from .const import (
     DEFAULT_WAF_TOKEN,
     DOMAIN,
     MIN_SCAN_INTERVAL,
+    storage_dir,
 )
 from .exceptions import TradeRepublicAuthError
 
@@ -44,6 +45,7 @@ async def _validate(hass: HomeAssistant, data: dict[str, Any]) -> str:
         phone_number=data[CONF_PHONE_NUMBER],
         pin=data[CONF_PIN],
         cookies_file=data.get(CONF_COOKIES_FILE),
+        storage_dir=storage_dir(hass),
         locale=data.get(CONF_LOCALE, DEFAULT_LOCALE),
         waf_token=data.get(CONF_WAF_TOKEN, DEFAULT_WAF_TOKEN),
         include_watchlist=data.get(CONF_INCLUDE_WATCHLIST, False),

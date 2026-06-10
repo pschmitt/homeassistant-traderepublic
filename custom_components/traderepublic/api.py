@@ -13,7 +13,7 @@ from typing import Any
 
 import requests
 
-from .const import DEFAULT_LOCALE, DEFAULT_WAF_TOKEN
+from .const import DEFAULT_LOCALE, DEFAULT_WAF_TOKEN, safe_phone
 from .exceptions import (
     TradeRepublicAuthError,
     TradeRepublicConnectionError,
@@ -71,6 +71,7 @@ class TradeRepublicApiClient:
         phone_number: str,
         pin: str,
         cookies_file: str | None = None,
+        storage_dir: Path | None = None,
         locale: str = DEFAULT_LOCALE,
         waf_token: str = DEFAULT_WAF_TOKEN,
         include_watchlist: bool = False,
@@ -78,6 +79,7 @@ class TradeRepublicApiClient:
         self.phone_number = phone_number
         self.pin = pin
         self.cookies_file = cookies_file or None
+        self.storage_dir = storage_dir
         self.locale = locale
         self.waf_token = waf_token
         self.include_watchlist = include_watchlist
@@ -89,11 +91,11 @@ class TradeRepublicApiClient:
     def _new_tr(self):
         from .vendor.pytr.api import TradeRepublicApi
 
-        cookies_file = (
-            Path(self.cookies_file).expanduser()
-            if self.cookies_file
-            else Path("/config/.pytr") / f"cookies.{self.phone_number}.txt"
-        )
+        if self.cookies_file:
+            cookies_file = Path(self.cookies_file).expanduser()
+        else:
+            base = self.storage_dir or Path.cwd()
+            cookies_file = base / f"cookies.{safe_phone(self.phone_number)}.txt"
         cookies_file.parent.mkdir(parents=True, exist_ok=True)
         return TradeRepublicApi(
             phone_no=self.phone_number,
