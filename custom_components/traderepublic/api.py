@@ -56,6 +56,8 @@ class TradeRepublicPortfolioData:
     total_value: Decimal
     gain_loss: Decimal
     gain_loss_percent: Decimal | None
+    cash_iban: str | None = None
+    cash_account_number: str | None = None
     positions: dict[str, TradeRepublicPosition] = field(default_factory=dict)
     transactions: list[dict[str, Any]] = field(default_factory=list)
 
@@ -167,6 +169,9 @@ class TradeRepublicApiClient:
             positions = await self._build_positions(tr, raw_positions, transactions)
             cash_amount = _decimal(raw_cash[0].get("amount")) if raw_cash else Decimal("0")
             cash_currency = raw_cash[0].get("currencyId", "EUR") if raw_cash else "EUR"
+            _raw_account_number = raw_cash[0].get("accountNumber") if raw_cash else None
+            cash_iban = _compute_iban(_raw_account_number)
+            cash_account_number = _raw_account_number
             total_net_value = sum((p.net_value for p in positions.values()), Decimal("0"))
             total_buy_cost = sum((p.buy_cost for p in positions.values()), Decimal("0"))
             gain_loss = total_net_value - total_buy_cost
@@ -180,6 +185,8 @@ class TradeRepublicApiClient:
                 account_id=self.account_id(),
                 cash=cash_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
                 cash_currency=cash_currency,
+                cash_iban=cash_iban,
+                cash_account_number=cash_account_number,
                 total_net_value=total_net_value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
                 total_buy_cost=total_buy_cost.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
                 total_value=(total_net_value + cash_amount).quantize(
@@ -376,6 +383,18 @@ class TradeRepublicApiClient:
         except requests.exceptions.RequestException as exc:
             raise TradeRepublicConnectionError(str(exc)) from exc
         self._pending_login = None
+
+
+_TR_BANK_BLZ = "10012345"
+
+
+def _compute_iban(account_number: str | None) -> str | None:
+    """Derive a German IBAN from a Trade Republic cash account number (ISO 7064 MOD 97-10)."""
+    if not account_number:
+        return None
+    bban = _TR_BANK_BLZ + account_number.zfill(10)
+    check = 98 - (int(bban + "131400") % 97)
+    return f"DE{check:02d}{bban}"
 
 
 def _decimal(value: Any) -> Decimal:

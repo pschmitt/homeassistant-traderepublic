@@ -11,7 +11,7 @@ from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .api import TradeRepublicPosition
+from .api import TradeRepublicPosition, _TR_BANK_BLZ
 from .const import DOMAIN
 from .coordinator import TradeRepublicCoordinator
 from .entity import TradeRepublicEntity
@@ -129,6 +129,11 @@ class TradeRepublicPortfolioSensor(TradeRepublicEntity, SensorEntity):
         }
         if self._metric == "cash":
             attrs["transactions"] = data.transactions
+            if data.cash_iban is not None:
+                attrs["iban"] = data.cash_iban
+            if data.cash_account_number is not None:
+                attrs["account_number"] = data.cash_account_number
+                attrs["blz"] = _TR_BANK_BLZ
         return attrs
 
 
