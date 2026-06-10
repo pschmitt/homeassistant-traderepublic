@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import logging
-from pathlib import Path
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntry
@@ -21,42 +18,13 @@ from .const import (
     DEFAULT_WAF_TOKEN,
     DOMAIN,
     PLATFORMS,
-    safe_phone,
     storage_dir,
 )
 from .coordinator import TradeRepublicCoordinator
 
-_LOGGER = logging.getLogger(__name__)
-
-# pytr's CLI default, where older versions of this integration stored state.
-_LEGACY_DIR = Path("/config/.pytr")
-
-
-def _migrate_legacy_storage(hass: HomeAssistant, phone_number: str) -> None:
-    """Move session/cache files from the legacy ``/config/.pytr`` dir into ``.storage``."""
-    if not _LEGACY_DIR.is_dir():
-        return
-    target = storage_dir(hass)
-    safe = safe_phone(phone_number)
-    moves = {
-        _LEGACY_DIR / f"cookies.{phone_number}.txt": target / f"cookies.{safe}.txt",
-        _LEGACY_DIR / f"cache.{safe}.json": target / f"cache.{safe}.json",
-    }
-    for src, dst in moves.items():
-        try:
-            if src.exists() and not dst.exists():
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                src.replace(dst)
-                _LOGGER.info("Migrated Trade Republic state %s -> %s", src, dst)
-        except OSError as exc:
-            _LOGGER.warning("Failed to migrate Trade Republic state %s: %s", src, exc)
-
 
 async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     """Set up Trade Republic from a config entry."""
-    await hass.async_add_executor_job(
-        _migrate_legacy_storage, hass, config_entry.data[CONF_PHONE_NUMBER]
-    )
     client = TradeRepublicApiClient(
         phone_number=config_entry.data[CONF_PHONE_NUMBER],
         pin=config_entry.data[CONF_PIN],
