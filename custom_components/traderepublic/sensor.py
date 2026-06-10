@@ -9,6 +9,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import TradeRepublicPosition, _TR_BANK_BLZ
@@ -44,10 +45,11 @@ async def async_setup_entry(
     )
 
     @callback
-    def async_add_missing_positions() -> None:
+    def async_sync_positions() -> None:
         data = coordinator.data
         if data is None:
             return
+
         new_entities: list[SensorEntity] = []
         for isin, position in data.positions.items():
             if isin in known_positions:
@@ -57,8 +59,23 @@ async def async_setup_entry(
         if new_entities:
             async_add_entities(new_entities)
 
-    async_add_missing_positions()
-    config_entry.async_on_unload(coordinator.async_add_listener(async_add_missing_positions))
+        # Remove sensors for positions that have been sold (no longer in the
+        # portfolio). The coordinator only swaps in fresh data on a successful
+        # fetch, so a missing ISIN here means the position is genuinely gone —
+        # otherwise it would linger forever as an unavailable entity.
+        stale = known_positions - set(data.positions)
+        if stale:
+            entity_registry = er.async_get(hass)
+            for isin in stale:
+                known_positions.discard(isin)
+                entity_id = entity_registry.async_get_entity_id(
+                    "sensor", DOMAIN, f"{config_entry.entry_id}:{isin}:value"
+                )
+                if entity_id:
+                    entity_registry.async_remove(entity_id)
+
+    async_sync_positions()
+    config_entry.async_on_unload(coordinator.async_add_listener(async_sync_positions))
 
 
 class TradeRepublicPortfolioSensor(TradeRepublicEntity, SensorEntity):
