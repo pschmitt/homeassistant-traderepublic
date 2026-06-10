@@ -13,6 +13,9 @@
   "loggers": [
     "custom_components.traderepublic"
   ],
-  "requirements": [],
+  "requirements": [
+    "websockets>=14",
+    "curl_cffi>=0.7"
+  ],
   "version": "0.1.0"
 }

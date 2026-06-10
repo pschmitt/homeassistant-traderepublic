@@ -83,6 +83,7 @@ class TradeRepublicApiClient:
         self.locale = locale
         self.waf_token = waf_token
         self.include_watchlist = include_watchlist
+        self._pending_login = None
 
     def account_id(self) -> str:
         """Return a stable account id derived from the configured phone number."""
@@ -156,16 +157,19 @@ class TradeRepublicApiClient:
 
             if self.include_watchlist:
                 watchlist_id = await tr.watchlist()
-                subscription_id, subscription, response = await asyncio.wait_for(
-                    tr.recv(), DEFAULT_TIMEOUT
-                )
-                if subscription_id == watchlist_id:
-                    await tr.unsubscribe(subscription_id)
-                    raw_positions.extend(
-                        position
-                        for position in response
-                        if "netSize" in position and Decimal(str(position.get("netSize", "0"))) > 0
+                while True:
+                    subscription_id, subscription, response = await asyncio.wait_for(
+                        tr.recv(), DEFAULT_TIMEOUT
                     )
+                    await tr.unsubscribe(subscription_id)
+                    if subscription_id == watchlist_id:
+                        raw_positions.extend(
+                            position
+                            for position in response
+                            if "netSize" in position
+                            and Decimal(str(position.get("netSize", "0"))) > 0
+                        )
+                        break
 
             transactions = await self._fetch_transactions(tr)
             positions = await self._build_positions(tr, raw_positions, transactions)
@@ -239,7 +243,9 @@ class TradeRepublicApiClient:
                 if not after or not items:
                     break
         except Exception as exc:
-            _LOGGER.warning("Failed to fetch Trade Republic transactions: %s", exc)
+            _LOGGER.warning(
+                "Failed to fetch Trade Republic transactions: %s", exc, exc_info=True
+            )
 
         return [_serialize_transaction(item) for item in all_items[:MAX_TRANSACTIONS]]
 
@@ -354,13 +360,14 @@ class TradeRepublicApiClient:
         are set by the server.  Returns False when still pending so the UI can
         ask the user to retry.
         """
-        tr = getattr(self, "_pending_login", None)
+        tr = self._pending_login
         if tr is None:
             raise TradeRepublicLoginRequired("Start web login first")
         try:
             approved = tr.poll_weblogin()
         except ValueError as exc:
             _LOGGER.debug("verify_login: process invalid — %s", exc)
+            self._pending_login = None
             raise TradeRepublicAuthError(str(exc)) from exc
         except requests.exceptions.HTTPError as exc:
             status = exc.response.status_code if exc.response is not None else None

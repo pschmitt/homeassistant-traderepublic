@@ -75,22 +75,22 @@ def _schema(
         )
     fields.update(
         {
-        vol.Optional(
-            CONF_COOKIES_FILE,
-            default=defaults.get(CONF_COOKIES_FILE, ""),
-        ): TextSelector(),
-        vol.Required(
-            CONF_LOCALE,
-            default=defaults.get(CONF_LOCALE, DEFAULT_LOCALE),
-        ): TextSelector(),
-        vol.Required(
-            CONF_WAF_TOKEN,
-            default=defaults.get(CONF_WAF_TOKEN, DEFAULT_WAF_TOKEN),
-        ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
-        vol.Required(
-            CONF_INCLUDE_WATCHLIST,
-            default=defaults.get(CONF_INCLUDE_WATCHLIST, False),
-        ): BooleanSelector(),
+            vol.Optional(
+                CONF_COOKIES_FILE,
+                default=defaults.get(CONF_COOKIES_FILE, ""),
+            ): TextSelector(),
+            vol.Required(
+                CONF_LOCALE,
+                default=defaults.get(CONF_LOCALE, DEFAULT_LOCALE),
+            ): TextSelector(),
+            vol.Required(
+                CONF_WAF_TOKEN,
+                default=defaults.get(CONF_WAF_TOKEN, DEFAULT_WAF_TOKEN),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Required(
+                CONF_INCLUDE_WATCHLIST,
+                default=defaults.get(CONF_INCLUDE_WATCHLIST, False),
+            ): BooleanSelector(),
         }
     )
     if show_name:

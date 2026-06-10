@@ -23,6 +23,7 @@
 import asyncio
 import base64
 import json
+import logging
 import pathlib
 import re
 import ssl
@@ -44,10 +45,10 @@ except ImportError:
     sync_playwright = None
 
 from .awswaf.aws import AwsWaf
-from .utils import get_logger
 
 home = pathlib.Path.home()
 BASE_DIR = home / ".pytr"
+HTTP_TIMEOUT = 30
 CREDENTIALS_FILE = BASE_DIR / "credentials"
 COOKIES_FILE = BASE_DIR / "cookies.txt"
 
@@ -60,15 +61,6 @@ class TradeRepublicApi:
     _waf_login_url = "https://app.traderepublic.com/login"
     _TR_APP_VERSION = "15.7.0"
     _TR_PLATFORM = "web"
-
-    _process_id = None
-    _session_expires_at = 0
-
-    _ws = None
-    _lock = asyncio.Lock()
-    _subscription_id_counter = 1
-    _previous_responses: Dict[str, str] = {}
-    subscriptions: Dict[str, Dict[str, Any]] = {}
 
     _credentials_file = CREDENTIALS_FILE
     _cookies_file = COOKIES_FILE
@@ -83,8 +75,15 @@ class TradeRepublicApi:
         cookies_file=None,
         waf_token="playwright",
     ):
-        self.log = get_logger(__name__)
+        self.log = logging.getLogger(__name__)
         self._locale = locale
+        self._process_id = None
+        self._session_expires_at = 0
+        self._ws = None
+        self._lock = asyncio.Lock()
+        self._subscription_id_counter = 1
+        self._previous_responses: Dict[str, str] = {}
+        self.subscriptions: Dict[str, Dict[str, Any]] = {}
         self._save_cookies = save_cookies
         self._waf_token = waf_token
 
@@ -277,6 +276,7 @@ class TradeRepublicApi:
             f"{self._host}/api/v2/auth/web/login",
             json={"phoneNumber": self.phone_no, "pin": self.pin},
             headers=self._tr_headers(),
+            timeout=HTTP_TIMEOUT,
         )
         self.log.debug(f"Web login returned: {r.status_code}")
         r.raise_for_status()
@@ -296,6 +296,7 @@ class TradeRepublicApi:
         r = self._websession.post(
             f"{self._host}/api/v1/auth/web/login/{self._process_id}/resend",
             headers={**self._default_headers, **self._tr_headers()},
+            timeout=HTTP_TIMEOUT,
         )
         r.raise_for_status()
 
@@ -307,6 +308,7 @@ class TradeRepublicApi:
             f"{self._host}/api/v2/auth/web/login/processes/{self._process_id}/authenticator-verification",
             json={"code": verify_code.strip()},
             headers=self._tr_headers(),
+            timeout=HTTP_TIMEOUT,
         )
         r.raise_for_status()
         self.save_websession()
@@ -328,6 +330,7 @@ class TradeRepublicApi:
         r = self._websession.get(
             f"{self._host}/api/v2/auth/web/login/processes/{self._process_id}",
             headers=self._tr_headers(),
+            timeout=HTTP_TIMEOUT,
         )
         self.log.debug(f"poll_weblogin: status={r.status_code} body={r.text[:500]}")
 
@@ -393,10 +396,12 @@ class TradeRepublicApi:
 
     def _web_request(self, url_path, payload=None, method="GET"):
         if self._session_expires_at < time.time():
-            r = self._websession.get(f"{self._host}/api/v1/auth/web/session")
+            r = self._websession.get(f"{self._host}/api/v1/auth/web/session", timeout=HTTP_TIMEOUT)
             r.raise_for_status()
             self._session_expires_at = time.time() + 290
-        return self._websession.request(method=method, url=f"{self._host}{url_path}", data=payload)
+        return self._websession.request(
+            method=method, url=f"{self._host}{url_path}", data=payload, timeout=HTTP_TIMEOUT
+        )
 
     async def _get_ws(self):
         if self._ws and self._ws.close_code is None:

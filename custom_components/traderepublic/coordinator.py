@@ -52,13 +52,13 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name=f"{DOMAIN}_{config_entry.entry_id}",
             update_interval=timedelta(
                 seconds=config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
             ),
         )
         self.client = client
-        self.config_entry = config_entry
         self._cache_file = storage_dir(hass) / f"cache.{safe_phone(client.phone_number)}.json"
 
     # ------------------------------------------------------------------

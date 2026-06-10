@@ -96,7 +96,7 @@ class TradeRepublicPortfolioSensor(TradeRepublicEntity, SensorEntity):
         if self._metric == "gain_loss_percent":
             return PERCENTAGE
         data = self.coordinator.data
-        return data.cash_currency if data is not None else "EUR"
+        return data.cash_currency if data is not None else None
 
     @property
     def native_value(self) -> Decimal | None:
@@ -168,7 +168,7 @@ class TradeRepublicPositionSensor(TradeRepublicEntity, SensorEntity):
     @property
     def native_unit_of_measurement(self) -> str | None:
         position = self._position
-        return position.currency if position is not None else "EUR"
+        return position.currency if position is not None else None
 
     @property
     def native_value(self) -> Decimal | None:
