@@ -331,18 +331,6 @@ class TradeRepublicApiClient:
         self._pending_login = tr
         return countdown
 
-    def resend_login(self) -> None:
-        """Request a new/SMS verification code for the active web login."""
-        tr = getattr(self, "_pending_login", None)
-        if tr is None:
-            raise TradeRepublicLoginRequired("Start web login first")
-        try:
-            tr.resend_weblogin()
-        except requests.exceptions.HTTPError as exc:
-            raise TradeRepublicAuthError(str(exc)) from exc
-        except requests.exceptions.RequestException as exc:
-            raise TradeRepublicConnectionError(str(exc)) from exc
-
     def verify_login(self) -> bool:
         """Return True when a pending push-notification login has been approved.
 
@@ -370,19 +358,6 @@ class TradeRepublicApiClient:
             _LOGGER.info("verify_login: push approval confirmed, session saved")
             self._pending_login = None
         return approved
-
-    def complete_login(self, code: str) -> None:
-        """Complete the active web login with a verification code (SMS flow)."""
-        tr = getattr(self, "_pending_login", None)
-        if tr is None:
-            raise TradeRepublicLoginRequired("Start web login first")
-        try:
-            tr.complete_weblogin(code.strip())
-        except requests.exceptions.HTTPError as exc:
-            raise TradeRepublicAuthError(str(exc)) from exc
-        except requests.exceptions.RequestException as exc:
-            raise TradeRepublicConnectionError(str(exc)) from exc
-        self._pending_login = None
 
 
 _TR_BANK_BLZ = "10012345"

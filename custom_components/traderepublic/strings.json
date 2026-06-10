@@ -39,9 +39,7 @@
     "error": {
       "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
       "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
-      "invalid_code": "Trade Republic rejected the verification code.",
       "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again.",
-      "required": "Enter the verification code or request SMS/start a new login.",
       "unknown": "Unexpected error. Check the logs for details."
     },
     "abort": {
@@ -79,16 +77,13 @@
           },
           "code": {
             "title": "Approve Trade Republic login",
-            "description": "Open the **Trade Republic** notification on your phone and tap **Approve**. Then click **Submit** below.\n\nIf you did not receive a notification, enable **Request SMS code** to receive a numeric code by SMS and enter it in the field above.\n\nEnable **Start new web login** to trigger a fresh notification.",
+            "description": "Open the **Trade Republic** notification on your phone and tap **Approve**. Then click **Submit** below.\n\nEnable **Start new web login** to trigger a fresh notification.",
             "data": {
-              "verification_code": "SMS verification code (optional)",
-              "request_sms": "Request SMS code",
               "restart_login": "Start new web login"
             },
             "error": {
               "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
               "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
-              "invalid_code": "Trade Republic rejected the verification code.",
               "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again."
             }
           }
