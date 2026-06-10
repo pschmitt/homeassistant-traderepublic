@@ -102,6 +102,18 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         try:
             data = await self.hass.async_add_executor_job(self.client.fetch_data)
         except TradeRepublicLoginRequired as err:
+            # Web login / 2FA is required. Pause the periodic polling so we stop
+            # hammering Trade Republic with useless session-resume requests every
+            # interval. Completing the repair flow reloads the config entry, which
+            # recreates this coordinator with its configured update_interval and
+            # thereby resumes polling.
+            if self.update_interval is not None:
+                _LOGGER.info(
+                    "Trade Republic login required for %s — pausing automatic "
+                    "updates until re-authentication.",
+                    name,
+                )
+                self.update_interval = None
             # Try to return cached data so sensors stay active across restarts.
             cached = await self.hass.async_add_executor_job(self._load_cache)
             if cached is not None:
