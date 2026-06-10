@@ -29,7 +29,9 @@ CONF_PIN = "pin"
 CONF_WAF_TOKEN = "waf_token"
 
 DEFAULT_LOCALE = "de"
-DEFAULT_SCAN_INTERVAL = 21600
+# Poll hourly so each refresh renews the ~2 h tr_refresh token before it
+# expires, keeping the persisted session alive across restarts indefinitely.
+DEFAULT_SCAN_INTERVAL = 3600
 DEFAULT_WAF_TOKEN = "awswaf"
 MAX_TRANSACTIONS = 500
 MIN_SCAN_INTERVAL = 3600

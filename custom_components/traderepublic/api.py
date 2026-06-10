@@ -200,6 +200,18 @@ class TradeRepublicApiClient:
                 transactions=transactions,
             )
         finally:
+            # Persist the session refreshed during this fetch. resume_websession()
+            # rotates the short-lived tr_refresh token (~2 h) in memory but pytr
+            # only writes cookies to disk at login time, so without this the saved
+            # session always expires ~2 h after the last 2FA — and a restart past
+            # that window forces re-authentication. Saving here keeps the on-disk
+            # refresh token fresh on every poll.
+            try:
+                tr.save_websession()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug(
+                    "Failed to persist refreshed Trade Republic session", exc_info=True
+                )
             await tr.close()
 
     async def _fetch_transactions(self, tr) -> list[dict[str, Any]]:
