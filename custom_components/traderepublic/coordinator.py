@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import time
 from datetime import timedelta
 from decimal import Decimal
+from http.cookiejar import MozillaCookieJar
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -25,6 +27,8 @@ from .const import (
     DOMAIN,
     REPAIR_AUTH_FAILED,
     REPAIR_LOGIN_REQUIRED,
+    REPAIR_SESSION_EXPIRING,
+    SESSION_EXPIRY_WARN_SECS,
     safe_phone,
     storage_dir,
 )
@@ -65,6 +69,25 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
     # Cache helpers (run in executor — plain file I/O)
     # ------------------------------------------------------------------
 
+    def _get_refresh_token_expiry(self) -> float | None:
+        """Return the Unix expiry timestamp of the saved tr_refresh JWT, or None."""
+        cookies_file = storage_dir(self.hass) / f"cookies.{safe_phone(self.client.phone_number)}.txt"
+        if not cookies_file.exists():
+            return None
+        try:
+            jar = MozillaCookieJar(str(cookies_file))
+            jar.load(ignore_discard=True, ignore_expires=True)
+            for cookie in jar:
+                if cookie.name == "tr_refresh":
+                    parts = cookie.value.split(".")
+                    if len(parts) >= 2:
+                        payload = json.loads(base64.urlsafe_b64decode(parts[1] + "==="))
+                        exp = payload.get("exp")
+                        return float(exp) if exp else None
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.debug("Failed to read tr_refresh expiry: %s", exc)
+        return None
+
     def _save_cache(self, data: TradeRepublicPortfolioData) -> None:
         self._cache_file.parent.mkdir(parents=True, exist_ok=True)
         payload = {
@@ -101,6 +124,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
     async def _async_update_data(self) -> TradeRepublicPortfolioData:
         login_issue = f"{REPAIR_LOGIN_REQUIRED}_{self.config_entry.entry_id}"
         auth_issue = f"{REPAIR_AUTH_FAILED}_{self.config_entry.entry_id}"
+        expiry_issue = f"{REPAIR_SESSION_EXPIRING}_{self.config_entry.entry_id}"
         name = self.config_entry.title
 
         try:
@@ -127,6 +151,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
                     name,
                 )
                 ir.async_delete_issue(self.hass, DOMAIN, auth_issue)
+                ir.async_delete_issue(self.hass, DOMAIN, expiry_issue)
                 ir.async_create_issue(
                     self.hass,
                     DOMAIN,
@@ -140,6 +165,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
                 return cached
 
             ir.async_delete_issue(self.hass, DOMAIN, auth_issue)
+            ir.async_delete_issue(self.hass, DOMAIN, expiry_issue)
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
@@ -153,6 +179,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
             raise UpdateFailed(f"Trade Republic web login required for {name}: {err}") from err
         except TradeRepublicAuthError as err:
             ir.async_delete_issue(self.hass, DOMAIN, login_issue)
+            ir.async_delete_issue(self.hass, DOMAIN, expiry_issue)
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
@@ -169,6 +196,31 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         ir.async_delete_issue(self.hass, DOMAIN, login_issue)
         ir.async_delete_issue(self.hass, DOMAIN, auth_issue)
         await self.hass.async_add_executor_job(self._save_cache, data)
+
+        # Proactively warn the user when tr_refresh is close to expiry so they
+        # can re-authorize before sensors go unavailable.  tr_refresh carries a
+        # ~2 h absolute expiry set by TR's server; polling alone may not extend
+        # it.  Raising a fixable WARNING while the session is still valid gives
+        # the user time to approve the push notification at their convenience.
+        refresh_expiry = await self.hass.async_add_executor_job(self._get_refresh_token_expiry)
+        if refresh_expiry and refresh_expiry - time.time() < SESSION_EXPIRY_WARN_SECS:
+            remaining_min = int(max(0, refresh_expiry - time.time()) // 60)
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                expiry_issue,
+                is_fixable=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=REPAIR_SESSION_EXPIRING,
+                translation_placeholders={
+                    "account_name": name,
+                    "minutes": str(remaining_min),
+                },
+                data={"entry_id": self.config_entry.entry_id},
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, expiry_issue)
+
         return data
 
 

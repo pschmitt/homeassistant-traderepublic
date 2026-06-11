@@ -396,7 +396,14 @@ class TradeRepublicApi:
 
     def _web_request(self, url_path, payload=None, method="GET"):
         if self._session_expires_at < time.time():
-            r = self._websession.get(f"{self._host}/api/v1/auth/web/session", timeout=HTTP_TIMEOUT)
+            # Include the same app-identifying headers the web front-end sends so
+            # TR's server can attribute the heartbeat to an active web session and
+            # potentially extend the tr_refresh lifetime server-side.
+            r = self._websession.get(
+                f"{self._host}/api/v1/auth/web/session",
+                headers=self._tr_headers(),
+                timeout=HTTP_TIMEOUT,
+            )
             r.raise_for_status()
             self._session_expires_at = time.time() + 290
         return self._websession.request(

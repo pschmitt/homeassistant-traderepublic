@@ -56,7 +56,7 @@
           "include_watchlist": "Include watchlist"
         },
         "data_description": {
-          "scan_interval": "How often to refresh portfolio data. Minimum 3600 s. Default is 21600 s (6 h)."
+          "scan_interval": "How often to refresh portfolio data. Minimum 3600 s (1 h). Default is 3600 s (1 h). Trade Republic sessions last ~2 h, so polling hourly gives the most data while maximizing session lifetime."
         }
       }
     }
@@ -93,6 +93,34 @@
     "auth_failed": {
       "title": "Trade Republic authentication failed for {account_name}",
       "description": "Home Assistant could not authenticate to Trade Republic for **{account_name}**. Check the configured phone number and PIN."
+    },
+    "session_expiring": {
+      "title": "Trade Republic session expiring soon for {account_name}",
+      "description": "The **{account_name}** session expires in approximately **{minutes} minutes**. Re-authorize now to keep sensors up-to-date — fix this issue to trigger a push notification you can approve in the Trade Republic app.",
+      "fix_flow": {
+        "step": {
+          "start": {
+            "title": "Renew Trade Republic session",
+            "description": "Submit to trigger a Trade Republic push notification. Approve it in the app before the current session expires.",
+            "error": {
+              "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
+              "cannot_connect": "Failed to reach Trade Republic. Check network connectivity."
+            }
+          },
+          "code": {
+            "title": "Approve Trade Republic login",
+            "description": "Open the **Trade Republic** notification on your phone and tap **Approve**. Then click **Submit** below.\n\nEnable **Start new web login** to trigger a fresh notification.",
+            "data": {
+              "restart_login": "Start new web login"
+            },
+            "error": {
+              "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
+              "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
+              "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again."
+            }
+          }
+        }
+      }
     }
   }
 }

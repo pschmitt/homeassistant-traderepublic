@@ -29,12 +29,18 @@ CONF_PIN = "pin"
 CONF_WAF_TOKEN = "waf_token"
 
 DEFAULT_LOCALE = "de"
-# Poll hourly so each refresh renews the ~2 h tr_refresh token before it
-# expires, keeping the persisted session alive across restarts indefinitely.
+# tr_refresh (the long-lived auth cookie) has a ~2 h absolute expiry set by
+# TR's server.  The session-heartbeat call may extend this server-side, but
+# that is unconfirmed.  Polling hourly gives the best chance of keeping the
+# session alive while staying within a reasonable API footprint.
 DEFAULT_SCAN_INTERVAL = 3600
 DEFAULT_WAF_TOKEN = "awswaf"
 MAX_TRANSACTIONS = 500
 MIN_SCAN_INTERVAL = 3600
 
+# How many seconds before tr_refresh expires to raise the early-warning issue.
+SESSION_EXPIRY_WARN_SECS = 90 * 60  # 90 minutes
+
 REPAIR_AUTH_FAILED = "auth_failed"
 REPAIR_LOGIN_REQUIRED = "login_required"
+REPAIR_SESSION_EXPIRING = "session_expiring"
