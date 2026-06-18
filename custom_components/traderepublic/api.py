@@ -150,7 +150,7 @@ class TradeRepublicApiClient:
                 )
                 pending.pop(subscription_id, None)
                 await tr.unsubscribe(subscription_id)
-                if subscription["type"] == "compactPortfolio":
+                if subscription["type"] in ("compactPortfolio", "compactPortfolioByType"):
                     raw_positions = response.get("positions", [])
                 elif subscription["type"] == "cash":
                     raw_cash = response
