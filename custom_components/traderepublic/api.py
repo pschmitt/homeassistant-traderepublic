@@ -150,8 +150,16 @@ class TradeRepublicApiClient:
                 )
                 pending.pop(subscription_id, None)
                 await tr.unsubscribe(subscription_id)
-                if subscription["type"] in ("compactPortfolio", "compactPortfolioByType"):
+                if subscription["type"] == "compactPortfolio":
                     raw_positions = response.get("positions", [])
+                elif subscription["type"] == "compactPortfolioByType":
+                    # Response is {"categories": [{"categoryType": "...", "positions": [...]}]}
+                    # Each position uses "isin" instead of "instrumentId"; normalize here.
+                    for cat in response.get("categories", []):
+                        for pos in cat.get("positions", []):
+                            if "instrumentId" not in pos and "isin" in pos:
+                                pos["instrumentId"] = pos["isin"]
+                            raw_positions.append(pos)
                 elif subscription["type"] == "cash":
                     raw_cash = response
 
