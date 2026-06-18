@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import datetime
 from decimal import Decimal
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE
+from homeassistant.const import PERCENTAGE, EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -29,6 +30,7 @@ async def async_setup_entry(
 
     async_add_entities(
         [
+            TradeRepublicSessionExpirySensor(coordinator),
             TradeRepublicPortfolioSensor(coordinator, "total_value", "Total value", "mdi:chart-areaspline"),
             TradeRepublicPortfolioSensor(coordinator, "portfolio_value", "Portfolio value", "mdi:briefcase-outline"),
             TradeRepublicPortfolioSensor(coordinator, "cash", "Cash", "mdi:cash"),
@@ -211,3 +213,23 @@ class TradeRepublicPositionSensor(TradeRepublicEntity, SensorEntity):
             ),
             "transactions": position.transactions,
         }
+
+
+class TradeRepublicSessionExpirySensor(TradeRepublicEntity, SensorEntity):
+    """Diagnostic sensor showing when the TR session (tr_refresh JWT) expires."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:clock-alert-outline"
+    _attr_name = "Session expiry"
+
+    def __init__(self, coordinator: TradeRepublicCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}:session_expiry"
+
+    @property
+    def native_value(self) -> datetime.datetime | None:
+        expiry = self.coordinator.session_expiry
+        if expiry is None:
+            return None
+        return datetime.datetime.fromtimestamp(expiry, tz=datetime.timezone.utc)

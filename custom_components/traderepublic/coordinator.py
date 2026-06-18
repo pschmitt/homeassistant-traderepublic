@@ -64,6 +64,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         )
         self.client = client
         self._cache_file = storage_dir(hass) / f"cache.{safe_phone(client.phone_number)}.json"
+        self.session_expiry: float | None = None
 
     # ------------------------------------------------------------------
     # Cache helpers (run in executor — plain file I/O)
@@ -203,6 +204,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         # it.  Raising a fixable WARNING while the session is still valid gives
         # the user time to approve the push notification at their convenience.
         refresh_expiry = await self.hass.async_add_executor_job(self._get_refresh_token_expiry)
+        self.session_expiry = refresh_expiry
         if refresh_expiry and refresh_expiry - time.time() < SESSION_EXPIRY_WARN_SECS:
             remaining_min = int(max(0, refresh_expiry - time.time()) // 60)
             ir.async_create_issue(
