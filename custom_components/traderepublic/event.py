@@ -24,9 +24,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Trade Republic event entities from a config entry."""
-    coordinator: TradeRepublicCoordinator = hass.data[DOMAIN][config_entry.entry_id][
-        "coordinator"
-    ]
+    coordinator: TradeRepublicCoordinator = hass.data[DOMAIN][config_entry.entry_id]["coordinator"]
     known_isins: set[str] = set()
 
     cash_entity = TradeRepublicCashTransactionEvent(coordinator)
@@ -35,9 +33,7 @@ async def async_setup_entry(
     @callback
     def _add_missing() -> None:
         new: list[TradeRepublicPositionTransactionEvent] = []
-        for isin, position in (
-            coordinator.data.positions if coordinator.data else {}
-        ).items():
+        for isin, position in (coordinator.data.positions if coordinator.data else {}).items():
             if isin in known_isins:
                 continue
             known_isins.add(isin)

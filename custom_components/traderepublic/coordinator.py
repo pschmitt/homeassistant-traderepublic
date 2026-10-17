@@ -72,7 +72,9 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
 
     def _get_refresh_token_expiry(self) -> float | None:
         """Return the Unix expiry timestamp of the saved tr_refresh JWT, or None."""
-        cookies_file = storage_dir(self.hass) / f"cookies.{safe_phone(self.client.phone_number)}.txt"
+        cookies_file = (
+            storage_dir(self.hass) / f"cookies.{safe_phone(self.client.phone_number)}.txt"
+        )
         if not cookies_file.exists():
             return None
         try:

@@ -21,6 +21,7 @@ def safe_phone(phone_number: str) -> str:
     """Return a filesystem-safe token derived from a phone number."""
     return phone_number.replace("+", "").replace(" ", "")
 
+
 CONF_COOKIES_FILE = "cookies_file"
 CONF_INCLUDE_WATCHLIST = "include_watchlist"
 CONF_LOCALE = "locale"

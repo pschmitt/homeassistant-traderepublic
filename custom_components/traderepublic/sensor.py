@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .api import TradeRepublicPosition, _TR_BANK_BLZ
+from .api import _TR_BANK_BLZ, TradeRepublicPosition
 from .const import DOMAIN
 from .coordinator import TradeRepublicCoordinator
 from .entity import TradeRepublicEntity
@@ -31,10 +31,16 @@ async def async_setup_entry(
     async_add_entities(
         [
             TradeRepublicSessionExpirySensor(coordinator),
-            TradeRepublicPortfolioSensor(coordinator, "total_value", "Total value", "mdi:chart-areaspline"),
-            TradeRepublicPortfolioSensor(coordinator, "portfolio_value", "Portfolio value", "mdi:briefcase-outline"),
+            TradeRepublicPortfolioSensor(
+                coordinator, "total_value", "Total value", "mdi:chart-areaspline"
+            ),
+            TradeRepublicPortfolioSensor(
+                coordinator, "portfolio_value", "Portfolio value", "mdi:briefcase-outline"
+            ),
             TradeRepublicPortfolioSensor(coordinator, "cash", "Cash", "mdi:cash"),
-            TradeRepublicPortfolioSensor(coordinator, "buy_cost", "Invested cost", "mdi:cash-multiple"),
+            TradeRepublicPortfolioSensor(
+                coordinator, "buy_cost", "Invested cost", "mdi:cash-multiple"
+            ),
             TradeRepublicPortfolioSensor(coordinator, "gain_loss", "Gain/loss", "mdi:trending-up"),
             TradeRepublicPortfolioSensor(
                 coordinator,
@@ -207,9 +213,7 @@ class TradeRepublicPositionSensor(TradeRepublicEntity, SensorEntity):
             "buy_cost": str(position.buy_cost),
             "gain_loss": str(position.gain_loss),
             "gain_loss_percent": (
-                str(position.gain_loss_percent)
-                if position.gain_loss_percent is not None
-                else None
+                str(position.gain_loss_percent) if position.gain_loss_percent is not None else None
             ),
             "transactions": position.transactions,
         }
@@ -232,4 +236,4 @@ class TradeRepublicSessionExpirySensor(TradeRepublicEntity, SensorEntity):
         expiry = self.coordinator.session_expiry
         if expiry is None:
             return None
-        return datetime.datetime.fromtimestamp(expiry, tz=datetime.timezone.utc)
+        return datetime.datetime.fromtimestamp(expiry, tz=datetime.UTC)

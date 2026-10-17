@@ -64,29 +64,24 @@
   "issues": {
     "login_required": {
       "title": "Trade Republic login required for {account_name}",
-      "description": "Home Assistant cannot refresh **{account_name}** because Trade Republic requires a web login with 2FA.",
       "fix_flow": {
         "step": {
           "start": {
             "title": "Start Trade Republic web login",
-            "description": "Submit to start a pytr web login. This should trigger a Trade Republic notification on your phone.",
-            "error": {
-              "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
-              "cannot_connect": "Failed to reach Trade Republic. Check network connectivity."
-            }
+            "description": "Submit to start a pytr web login. This should trigger a Trade Republic notification on your phone."
           },
           "code": {
             "title": "Approve Trade Republic login",
             "description": "Open the **Trade Republic** notification on your phone and tap **Approve**. Then click **Submit** below.\n\nEnable **Start new web login** to trigger a fresh notification.",
             "data": {
               "restart_login": "Start new web login"
-            },
-            "error": {
-              "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
-              "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
-              "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again."
             }
           }
+        },
+        "error": {
+          "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
+          "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
+          "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again."
         }
       }
     },
@@ -96,29 +91,24 @@
     },
     "session_expiring": {
       "title": "Trade Republic session expiring soon for {account_name}",
-      "description": "The **{account_name}** session expires in approximately **{minutes} minutes**. Re-authorize now to keep sensors up-to-date — fix this issue to trigger a push notification you can approve in the Trade Republic app.",
       "fix_flow": {
         "step": {
           "start": {
             "title": "Renew Trade Republic session",
-            "description": "Submit to trigger a Trade Republic push notification. Approve it in the app before the current session expires.",
-            "error": {
-              "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
-              "cannot_connect": "Failed to reach Trade Republic. Check network connectivity."
-            }
+            "description": "Submit to trigger a Trade Republic push notification. Approve it in the app before the current session expires."
           },
           "code": {
             "title": "Approve Trade Republic login",
             "description": "Open the **Trade Republic** notification on your phone and tap **Approve**. Then click **Submit** below.\n\nEnable **Start new web login** to trigger a fresh notification.",
             "data": {
               "restart_login": "Start new web login"
-            },
-            "error": {
-              "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
-              "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
-              "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again."
             }
           }
+        },
+        "error": {
+          "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
+          "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
+          "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again."
         }
       }
     }

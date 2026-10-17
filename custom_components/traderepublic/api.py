@@ -7,7 +7,7 @@ import datetime
 import logging
 import re
 from dataclasses import dataclass, field
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -221,9 +221,7 @@ class TradeRepublicApiClient:
             try:
                 tr.save_websession()
             except Exception:  # noqa: BLE001
-                _LOGGER.debug(
-                    "Failed to persist refreshed Trade Republic session", exc_info=True
-                )
+                _LOGGER.debug("Failed to persist refreshed Trade Republic session", exc_info=True)
             await tr.close()
 
     async def _fetch_transactions(self, tr) -> list[dict[str, Any]]:
@@ -251,9 +249,7 @@ class TradeRepublicApiClient:
                 if not after or not items:
                     break
         except Exception as exc:
-            _LOGGER.warning(
-                "Failed to fetch Trade Republic transactions: %s", exc, exc_info=True
-            )
+            _LOGGER.warning("Failed to fetch Trade Republic transactions: %s", exc, exc_info=True)
 
         return [_serialize_transaction(item) for item in all_items[:MAX_TRANSACTIONS]]
 
@@ -299,7 +295,7 @@ class TradeRepublicApiClient:
                 subscription_id, subscription, response = await asyncio.wait_for(
                     tr.recv(), DEFAULT_TIMEOUT
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 _LOGGER.warning("Timed out waiting for %d Trade Republic tickers", len(ticker_subs))
                 break
             position = ticker_subs.pop(subscription_id, None)
@@ -333,9 +329,7 @@ class TradeRepublicApiClient:
                 gain_loss=gain_loss,
                 gain_loss_percent=gain_loss_percent,
                 transactions=[
-                    transaction
-                    for transaction in transactions
-                    if transaction.get("isin") == isin
+                    transaction for transaction in transactions if transaction.get("isin") == isin
                 ],
             )
         return result

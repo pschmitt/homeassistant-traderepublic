@@ -32,7 +32,7 @@ import time
 import urllib.parse
 import uuid
 from http.cookiejar import Cookie, MozillaCookieJar
-from typing import Any, Dict
+from typing import Any
 
 import certifi
 import requests
@@ -82,27 +82,35 @@ class TradeRepublicApi:
         self._ws = None
         self._lock = asyncio.Lock()
         self._subscription_id_counter = 1
-        self._previous_responses: Dict[str, str] = {}
-        self.subscriptions: Dict[str, Dict[str, Any]] = {}
+        self._previous_responses: dict[str, str] = {}
+        self.subscriptions: dict[str, dict[str, Any]] = {}
         self._save_cookies = save_cookies
         self._waf_token = waf_token
         self._sec_acc_no: str | None = None
 
-        self._credentials_file = pathlib.Path(credentials_file) if credentials_file else CREDENTIALS_FILE
+        self._credentials_file = (
+            pathlib.Path(credentials_file) if credentials_file else CREDENTIALS_FILE
+        )
 
         if not (phone_no and pin):
             try:
-                with open(self._credentials_file, "r") as f:
+                with open(self._credentials_file) as f:
                     lines = f.readlines()
                 self.phone_no = lines[0].strip()
                 self.pin = lines[1].strip()
             except FileNotFoundError:
-                raise ValueError(f"phone_no and pin must be specified explicitly or via {self._credentials_file}")
+                raise ValueError(
+                    f"phone_no and pin must be specified explicitly or via {self._credentials_file}"
+                )
         else:
             self.phone_no = phone_no
             self.pin = pin
 
-        self._cookies_file = pathlib.Path(cookies_file) if cookies_file else BASE_DIR / f"cookies.{self.phone_no}.txt"
+        self._cookies_file = (
+            pathlib.Path(cookies_file)
+            if cookies_file
+            else BASE_DIR / f"cookies.{self.phone_no}.txt"
+        )
 
         self._websession = requests.Session()
         self._websession.headers = self._default_headers
@@ -120,7 +128,9 @@ class TradeRepublicApi:
             response = session.get(self._waf_login_url)
             m = re.search(r'src="(https://[^"]+/challenge\.js)"', response.text)
             if not m:
-                self.log.warning("AWS WAF token not acquired. challenge.js URL not found in login page.")
+                self.log.warning(
+                    "AWS WAF token not acquired. challenge.js URL not found in login page."
+                )
                 return None
             challenge_js_url = m.group(1)
             waf_endpoint = challenge_js_url.split("https://", 1)[1].rsplit("/challenge.js", 1)[0]
@@ -354,7 +364,9 @@ class TradeRepublicApi:
             raise ValueError(f"Login process no longer valid: {error_code}")
 
         if error_code:
-            self.log.debug(f"poll_weblogin: unhandled errorCode={error_code!r}, treating as pending")
+            self.log.debug(
+                f"poll_weblogin: unhandled errorCode={error_code!r}, treating as pending"
+            )
             return False
 
         r.raise_for_status()
@@ -492,7 +504,9 @@ class TradeRepublicApi:
 
             if subscription_id not in self.subscriptions:
                 if code != "C":
-                    self.log.debug(f"No active subscription for id {subscription_id}, dropping message")
+                    self.log.debug(
+                        f"No active subscription for id {subscription_id}, dropping message"
+                    )
                 continue
             subscription = self.subscriptions[subscription_id]
 
@@ -562,7 +576,9 @@ class TradeRepublicApi:
             self.settings()
         if self._sec_acc_no is None:
             raise ValueError("Could not retrieve securities account number from account settings.")
-        return await self.subscribe({"type": "compactPortfolioByType", "secAccNo": self._sec_acc_no})
+        return await self.subscribe(
+            {"type": "compactPortfolioByType", "secAccNo": self._sec_acc_no}
+        )
 
     async def watchlist(self):
         return await self.subscribe({"type": "watchlist"})
@@ -871,7 +887,9 @@ class TradeRepublicApi:
         return await self.subscribe({"type": "priceAlarms"})
 
     async def create_price_alarm(self, isin, price):
-        return await self.subscribe({"type": "createPriceAlarm", "instrumentId": isin, "targetPrice": price})
+        return await self.subscribe(
+            {"type": "createPriceAlarm", "instrumentId": isin, "targetPrice": price}
+        )
 
     async def cancel_price_alarm(self, price_alarm_id):
         return await self.subscribe({"type": "cancelPriceAlarm", "id": price_alarm_id})

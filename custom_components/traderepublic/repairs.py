@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import voluptuous as vol
-
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResult
@@ -20,7 +19,11 @@ from .const import (
     DEFAULT_WAF_TOKEN,
     storage_dir,
 )
-from .exceptions import TradeRepublicAuthError, TradeRepublicConnectionError, TradeRepublicLoginRequired
+from .exceptions import (
+    TradeRepublicAuthError,
+    TradeRepublicConnectionError,
+    TradeRepublicLoginRequired,
+)
 
 FIELD_RESTART_LOGIN = "restart_login"
 
@@ -44,9 +47,7 @@ class TradeRepublicLoginRepairFlow(RepairsFlow):
         if user_input is not None:
             try:
                 self._client = self._make_client()
-                self._countdown = await self._hass.async_add_executor_job(
-                    self._client.start_login
-                )
+                self._countdown = await self._hass.async_add_executor_job(self._client.start_login)
             except TradeRepublicAuthError:
                 errors["base"] = "invalid_auth"
             except TradeRepublicConnectionError:

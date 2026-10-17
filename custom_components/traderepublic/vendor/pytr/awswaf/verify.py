@@ -28,7 +28,8 @@
 import binascii
 import hashlib
 import itertools
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 
 def _check(digest: bytes, difficulty: int) -> bool:
@@ -40,7 +41,7 @@ def _check(digest: bytes, difficulty: int) -> bool:
     return True
 
 
-def hash_pow(challenge: str, salt: str, difficulty: int, **kwargs) -> Optional[str]:
+def hash_pow(challenge: str, salt: str, difficulty: int, **kwargs) -> str | None:
     prefix = (challenge + salt).encode()
     for nonce in itertools.count():
         digest = hashlib.sha256(prefix + str(nonce).encode()).digest()
@@ -49,8 +50,12 @@ def hash_pow(challenge: str, salt: str, difficulty: int, **kwargs) -> Optional[s
     return None
 
 
-def scrypt_func(input_str: str, salt: str, n: int = 128, r: int = 8, p: int = 1, dklen: int = 16) -> str:
-    raw = hashlib.scrypt(password=input_str.encode(), salt=salt.encode(), n=n, r=r, p=p, dklen=dklen)
+def scrypt_func(
+    input_str: str, salt: str, n: int = 128, r: int = 8, p: int = 1, dklen: int = 16
+) -> str:
+    raw = hashlib.scrypt(
+        password=input_str.encode(), salt=salt.encode(), n=n, r=r, p=p, dklen=dklen
+    )
     return binascii.hexlify(raw).decode()
 
 
@@ -63,7 +68,7 @@ def compute_scrypt_nonce(
     p: int = 1,
     dklen: int = 16,
     **kwargs,
-) -> Optional[str]:
+) -> str | None:
     prefix = challenge + salt
     for nonce in itertools.count():
         digest = hashlib.scrypt(
@@ -79,7 +84,13 @@ def compute_scrypt_nonce(
     return None
 
 
-_DEFAULT_BANDWIDTH_SIZES = {1: 0x400, 2: 0xA * 0x400, 3: 0x64 * 0x400, 4: 0x100000, 5: 0xA * 0x100000}
+_DEFAULT_BANDWIDTH_SIZES = {
+    1: 0x400,
+    2: 0xA * 0x400,
+    3: 0x64 * 0x400,
+    4: 0x100000,
+    5: 0xA * 0x100000,
+}
 
 
 def network_bandwidth(challenge: str, salt: str, difficulty: int, **kwargs) -> str:

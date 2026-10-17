@@ -146,7 +146,12 @@ class AwsWaf:
 
         checksum, fp = get_fp(self.user_agent)
         bandwidth_sizes = self._js_config.get("bandwidth_sizes", {})
-        solution = solver(inputs["challenge"]["input"], checksum, inputs["difficulty"], bandwidth_sizes=bandwidth_sizes)
+        solution = solver(
+            inputs["challenge"]["input"],
+            checksum,
+            inputs["difficulty"],
+            bandwidth_sizes=bandwidth_sizes,
+        )
         return {
             "challenge": inputs["challenge"],
             "checksum": checksum,

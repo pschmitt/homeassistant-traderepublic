@@ -113,7 +113,11 @@ def get_fp(user_agent: str):
             "extensions": gpu["webgl"][0]["webgl_extensions"].split(";"),
         },
         "dnt": None,
-        "math": {"tan": "-1.4214488238747245", "sin": "0.8178819121159085", "cos": "-0.5753861119575491"},
+        "math": {
+            "tan": "-1.4214488238747245",
+            "sin": "0.8178819121159085",
+            "cos": "-0.5753861119575491",
+        },
         "automation": {
             "wd": {"properties": {"document": [], "window": [], "navigator": []}},
             "phantom": {"properties": {"window": []}},
@@ -134,7 +138,11 @@ def get_fp(user_agent: str):
             "getRandomValues": True,
             "randomUUID": True,
         },
-        "canvas": {"hash": random.randrange(645172295, 735192295), "emailHash": None, "histogramBins": bins},
+        "canvas": {
+            "hash": random.randrange(645172295, 735192295),
+            "emailHash": None,
+            "histogramBins": bins,
+        },
         "formDetected": False,
         "numForms": 0,
         "numFormElements": 0,
