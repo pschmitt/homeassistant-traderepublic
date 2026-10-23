@@ -15,6 +15,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import (
@@ -65,6 +66,24 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         self.client = client
         self._cache_file = storage_dir(hass) / f"cache.{safe_phone(client.phone_number)}.json"
         self.session_expiry: float | None = None
+        self.cache_timestamp: float | None = None
+        self._cancel_cache_expiry = None
+        config_entry.async_on_unload(self._clear_cache_expiry)
+
+    def _clear_cache_expiry(self) -> None:
+        if self._cancel_cache_expiry is not None:
+            self._cancel_cache_expiry()
+            self._cancel_cache_expiry = None
+
+    def _schedule_cache_expiry(self) -> None:
+        self._clear_cache_expiry()
+        remaining = max(0, _CACHE_MAX_AGE - (time.time() - self.cache_timestamp))
+
+        def _expire(_now) -> None:
+            self._cancel_cache_expiry = None
+            self.async_set_update_error(UpdateFailed("Cached portfolio expired; sign in again"))
+
+        self._cancel_cache_expiry = async_call_later(self.hass, remaining, _expire)
 
     # ------------------------------------------------------------------
     # Cache helpers (run in executor — plain file I/O)
@@ -115,7 +134,9 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
                 "Trade Republic: using cached portfolio data (age %.0f min)",
                 age / 60,
             )
-            return _deserialize_portfolio(payload["data"])
+            data = _deserialize_portfolio(payload["data"])
+            self.cache_timestamp = payload["timestamp"]
+            return data
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("Failed to load Trade Republic cache: %s", exc)
             return None
@@ -165,6 +186,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
                     translation_placeholders={"account_name": name},
                     data={"entry_id": self.config_entry.entry_id},
                 )
+                self._schedule_cache_expiry()
                 return cached
 
             ir.async_delete_issue(self.hass, DOMAIN, auth_issue)
@@ -198,6 +220,8 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
 
         ir.async_delete_issue(self.hass, DOMAIN, login_issue)
         ir.async_delete_issue(self.hass, DOMAIN, auth_issue)
+        self._clear_cache_expiry()
+        self.cache_timestamp = None
         await self.hass.async_add_executor_job(self._save_cache, data)
 
         # Proactively warn the user when tr_refresh is close to expiry so they
