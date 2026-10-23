@@ -13,7 +13,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -70,6 +70,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         self._cancel_cache_expiry = None
         config_entry.async_on_unload(self._clear_cache_expiry)
 
+    @callback
     def _clear_cache_expiry(self) -> None:
         if self._cancel_cache_expiry is not None:
             self._cancel_cache_expiry()
@@ -79,6 +80,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         self._clear_cache_expiry()
         remaining = max(0, _CACHE_MAX_AGE - (time.time() - self.cache_timestamp))
 
+        @callback
         def _expire(_now) -> None:
             self._cancel_cache_expiry = None
             self.async_set_update_error(UpdateFailed("Cached portfolio expired; sign in again"))
