@@ -1,5 +1,7 @@
 # Home Assistant Trade Republic
 
+[![Open this integration in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pschmitt&repository=homeassistant-traderepublic&category=integration)
+
 Custom Home Assistant integration that exposes a Trade Republic portfolio using
 [pytr](https://github.com/pytr-org/pytr).
 
@@ -19,6 +21,15 @@ Assistant config entry and stores reusable pytr web-session cookies under
 `/config/.pytr` by default. When Trade Republic requires 2FA again, Home
 Assistant raises a repair issue. The repair flow can start a new web login,
 request SMS, and submit the verification code.
+
+## Installation
+
+Use the badge above to add this repository as a custom integration in Home
+Assistant Marketplace (Home Assistant 2026.11 or later), then install Trade
+Republic. On older versions, add it as a custom repository under **HACS →
+Integrations → ⋮ → Custom repositories** with category **Integration**.
+Restart Home Assistant, then add **Trade Republic** from **Settings → Devices &
+services → Add integration**.
 
 ## Entities
 
