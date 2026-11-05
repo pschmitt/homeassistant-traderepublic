@@ -1,47 +1,43 @@
-# Home Assistant Trade Republic
+<p align="center">
+  <img src="logo.png" width="128" alt="Trade Republic integration logo">
+</p>
 
-[![Open this integration in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=pschmitt&repository=homeassistant-traderepublic&category=integration)
+<p align="center">
+  <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=pschmitt&amp;repository=homeassistant-traderepublic&amp;category=integration"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Open this integration in Home Assistant Marketplace"></a>
+</p>
 
-Custom Home Assistant integration that exposes a Trade Republic portfolio using
-[pytr](https://github.com/pytr-org/pytr).
+<h1 align="center">Trade Republic for Home Assistant</h1>
 
-Licensed under GPL-3.0-or-later.
+<p align="center">Show portfolio value, cash and position balances from Trade Republic using pytr.</p>
 
-The Trade Republic name, logo, and brand assets are the property of
-[Trade Republic Bank GmbH](https://traderepublic.com) and are **not** covered
-by this repository's GPL license. They are included solely to identify the
-integration within Home Assistant.
+## Features
 
-Includes a vendored, patched subset of pytr 0.4.9 and its vendored awswaf
-helper, both originally MIT licensed. The original license headers are kept in
-the vendored source files.
+- **Portfolio totals:** Expose total value, invested cost, gain/loss and percentage as sensors.
+- **Positions:** Create one monetary sensor for each portfolio position.
+- **Authentication repairs:** Request SMS and submit a verification code when Trade Republic requires a new login.
 
-The integration stores the Trade Republic phone number and PIN in the Home
-Assistant config entry and stores reusable pytr web-session cookies under
-`/config/.pytr` by default. When Trade Republic requires 2FA again, Home
-Assistant raises a repair issue. The repair flow can start a new web login,
-request SMS, and submit the verification code.
+## Install
 
-## Installation
+Use the Marketplace badge above on Home Assistant 2026.11 or later to add this
+repository as a custom integration. On older versions, add it as a HACS
+custom repository of type **Integration**. Install and restart Home Assistant.
+The badge does not imply a public catalog listing.
 
-Use the badge above to add this repository as a custom integration in Home
-Assistant Marketplace (Home Assistant 2026.11 or later), then install Trade
-Republic. On older versions, add it as a custom repository under **HACS →
-Integrations → ⋮ → Custom repositories** with category **Integration**.
-Restart Home Assistant, then add **Trade Republic** from **Settings → Devices &
-services → Add integration**.
+## Quick start
 
-## Entities
+1. Add **Trade Republic** under **Settings → Devices & services → Add integration**.
+2. Enter your phone number in international format and your app PIN. No pytr
+   credentials file is required.
+3. Complete any verification request in Home Assistant's repair flow and
+   inspect the total, cash and position sensors.
 
-- Total value
-- Portfolio value
-- Cash
-- Invested cost
-- Gain/loss
-- Gain/loss percent
-- One monetary sensor per portfolio position
+Home Assistant stores the phone number and PIN in its config entry. Reusable
+pytr web-session cookies are stored under `/config/.pytr` by default. Protect
+Home Assistant backups and that directory.
 
-## Credentials
+## License
 
-Add the integration through the Home Assistant UI and enter the phone number in
-international format, plus the app PIN. No pytr credentials file is required.
+[GPL-3.0-or-later](LICENSE). Trade Republic's name and brand assets belong to
+[Trade Republic Bank GmbH](https://traderepublic.com), outside this license.
+Vendored patches of [pytr](https://github.com/pytr-org/pytr) 0.4.9 and its
+awswaf helper retain their MIT license headers.
