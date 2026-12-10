@@ -271,7 +271,7 @@ class TradeRepublicApi:
             self.log.info("Using WAF token from arguments.")
 
         if self._waf_token:
-            self.log.debug(f"WAF Token: {self._waf_token}")
+            self.log.debug("WAF token retrieved")
             self._set_waf_cookie(self._waf_token)
         else:
             self.log.warning("No WAF token available.")

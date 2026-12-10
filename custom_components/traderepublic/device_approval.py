@@ -103,6 +103,10 @@ async def async_approve_on_device(
             "IdentitiesOnly=yes",
             "-o",
             "ConnectTimeout=15",
+            # A tablet in Wi-Fi power save misses the first ARP requests,
+            # and ssh fails at once with "Host is unreachable": retry.
+            "-o",
+            "ConnectionAttempts=6",
             "-o",
             "StrictHostKeyChecking=accept-new",
             "-o",
