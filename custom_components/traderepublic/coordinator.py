@@ -164,8 +164,9 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
             f"traderepublic_login_{self.config_entry.entry_id}",
         )
         if device_approval_enabled(options):
-            self.config_entry.async_create_background_task(
-                self.hass,
+            # Not tied to the entry: the reload that follows an approval would
+            # cancel it while the device is still cleaning up.
+            self.hass.async_create_background_task(
                 self._async_device_approval(reason),
                 f"traderepublic_device_approval_{self.config_entry.entry_id}",
             )
@@ -175,6 +176,9 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         _LOGGER.info("Asking the device to approve the Trade Republic login")
         try:
             await async_approve_on_device(self.hass, self.config_entry.options, self.client.pin)
+        except asyncio.CancelledError:
+            _LOGGER.warning("Trade Republic device approval was cancelled")
+            raise
         except Exception as err:  # noqa: BLE001 - report every failure as an event
             if isinstance(err, HomeAssistantError):
                 _LOGGER.warning("Trade Republic device approval failed: %s", err)
