@@ -28,6 +28,7 @@ from .const import (
     CONF_RBW_PIN_ITEM,
     DEFAULT_DEVICE_SSH_KEY,
     DEFAULT_RBW_FIELD,
+    DEVICE_APPROVAL_LOG_LINES,
     DEVICE_APPROVAL_TIMEOUT,
 )
 
@@ -36,6 +37,11 @@ _LOGGER = logging.getLogger(__name__)
 
 class DeviceApprovalError(HomeAssistantError):
     """The device could not approve the login."""
+
+    def __init__(self, message: str, output: str = "") -> None:
+        super().__init__(message)
+        # The device script's log (never the PINs), for the repair issue.
+        self.output = output
 
 
 def rbw_pin_configured(options: Mapping[str, Any]) -> bool:
@@ -136,5 +142,6 @@ async def async_approve_on_device(
     if proc.returncode != 0:
         raise DeviceApprovalError(
             f"Device approval failed (exit {proc.returncode}): "
-            f"{lines[-1] if lines else 'no output'}"
+            f"{lines[-1] if lines else 'no output'}",
+            "\n".join(lines[-DEVICE_APPROVAL_LOG_LINES:]),
         )

@@ -159,6 +159,10 @@
     "auto_login_failing": {
       "title": "Automatic Trade Republic login keeps failing for {account_name}",
       "description": "The last {failures} automatic logins for **{account_name}** were not approved. Home Assistant now waits longer between attempts (up to 6 hours). Check the approving device (reachable, unlocked by its PIN, Trade Republic app signed in) and the `traderepublic_device_approval` events, or log in through the integration. This repair clears itself after the next approved login."
+    },
+    "device_approval_failed": {
+      "title": "Trade Republic login approval on the device failed for {account_name}",
+      "description": "The device could not approve the Trade Republic web login for **{account_name}**: {error}\n\nThe device's log of this attempt:\n\n```\n{output}\n```\n\nApprove the login in the Trade Republic app yourself, or check the device (reachable over SSH, the Trade Republic app signed in, notifications allowed). This repair clears itself after the next approval by the device."
     }
   },
   "services": {

@@ -66,11 +66,13 @@ Trade Republic app approve the logins this integration starts. While a login
 is pending, Home Assistant runs a command on the device over SSH
 (`user@host:port`, key at `/config/.ssh/id_ed25519` by default) and writes
 the Trade Republic PIN and, optionally, the device's lock-screen PIN (both
-read from rbw) to its stdin. The command unlocks the device, opens the app,
-taps **Approve** on the "New web login attempt" sheet and enters the PIN on
-the app's keypad. `traderepublic_device_approval` (`result`: `submitted` or
+read from rbw) to its stdin. The command unlocks the device, taps the login's
+push notification (or opens the app), taps **Approve** on the "New web login
+attempt" sheet and enters the PIN on the app's keypad. Its output is logged at
+debug level. `traderepublic_device_approval` (`result`: `submitted` or
 `failed`, `message`) reports what the device did; whether Trade Republic
-accepted it is `traderepublic_login_finished`.
+accepted it is `traderepublic_login_finished`. A failed approval also raises a
+repair with the device's log of the attempt, which the next approval clears.
 
 Failed automatic logins back off: each one doubles the wait before the next
 (15 minutes up to 6 hours), and after three in a row a repair asks you to look.

@@ -41,6 +41,7 @@ from .const import (
     LOGIN_POLL_INTERVAL,
     REPAIR_AUTH_FAILED,
     REPAIR_AUTO_LOGIN_FAILING,
+    REPAIR_DEVICE_APPROVAL_FAILED,
     REPAIR_LOGIN_REQUIRED,
     REPAIR_SESSION_EXPIRING,
     SESSION_EXPIRY_WARN_SECS,
@@ -184,11 +185,15 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
                 _LOGGER.warning("Trade Republic device approval failed: %s", err)
             else:
                 _LOGGER.exception("Unexpected error during Trade Republic device approval")
+            self._device_approval_issue(err)
             self.hass.bus.async_fire(
                 EVENT_DEVICE_APPROVAL,
                 self._event_data(reason=reason, result="failed", message=str(err)),
             )
             return
+        ir.async_delete_issue(
+            self.hass, DOMAIN, f"{REPAIR_DEVICE_APPROVAL_FAILED}_{self.config_entry.entry_id}"
+        )
         # The device saw its approval go through; whether Trade Republic accepted
         # it is the login poll's call (traderepublic_login_finished).
         _LOGGER.info("The device submitted its approval of the Trade Republic login")
@@ -254,6 +259,24 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         """Wait between automatic logins: doubled by each failure in a row, so
         a device that cannot approve does not send a push every 15 minutes."""
         return min(AUTO_LOGIN_COOLDOWN * 2**self._auto_login_failures, AUTO_LOGIN_MAX_COOLDOWN)
+
+    @callback
+    def _device_approval_issue(self, err: Exception) -> None:
+        """Raise a repair with the device's own log; the next approval clears it."""
+        output = getattr(err, "output", "") or "(no output from the device)"
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"{REPAIR_DEVICE_APPROVAL_FAILED}_{self.config_entry.entry_id}",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=REPAIR_DEVICE_APPROVAL_FAILED,
+            translation_placeholders={
+                "account_name": self.config_entry.title,
+                "error": str(err),
+                "output": output,
+            },
+        )
 
     @callback
     def _auto_login_result(self, *, approved: bool) -> None:

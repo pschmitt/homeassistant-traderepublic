@@ -80,3 +80,6 @@ REPAIR_AUTH_FAILED = "auth_failed"
 REPAIR_LOGIN_REQUIRED = "login_required"
 REPAIR_SESSION_EXPIRING = "session_expiring"
 REPAIR_AUTO_LOGIN_FAILING = "auto_login_failing"
+REPAIR_DEVICE_APPROVAL_FAILED = "device_approval_failed"
+# Lines of the device's log shown in the device_approval_failed repair.
+DEVICE_APPROVAL_LOG_LINES = 30
