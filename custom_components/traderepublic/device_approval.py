@@ -130,7 +130,7 @@ async def async_approve_on_device(
         raise DeviceApprovalError("The device did not finish the approval in time") from err
 
     # The device side never prints the PINs; its messages help debugging.
-    lines = output.decode(errors="replace").strip().splitlines()[-10:]
+    lines = output.decode(errors="replace").strip().splitlines()
     for line in lines:
         _LOGGER.debug("device approval: %s", line)
     if proc.returncode != 0:
