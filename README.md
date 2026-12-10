@@ -14,7 +14,8 @@
 
 - **Portfolio totals:** Expose total value, invested cost, gain/loss and percentage as sensors.
 - **Positions:** Create one monetary sensor for each portfolio position.
-- **Authentication repairs:** Request SMS and submit a verification code when Trade Republic requires a new login.
+- **Authentication repairs:** Start a web login and approve its push notification in the Trade Republic app when the session has expired or is about to.
+- **Automatic login:** Optionally start that login on its own and fire events, so an automation can approve it on a device you control.
 
 ## Install
 
@@ -34,6 +35,53 @@ The badge does not imply a public catalog listing.
 Home Assistant stores the phone number and PIN in its config entry. Reusable
 pytr web-session cookies are stored under `/config/.pytr` by default. Protect
 Home Assistant backups and that directory.
+
+## Automatic login
+
+Enable **Start web logins automatically** in the integration options, or call
+`traderepublic.start_login`. The integration then fires:
+
+- `traderepublic_login_pending` (`config_entry_id`, `account_name`, `reason`,
+  `countdown`, `expires_at`) once Trade Republic has sent the push
+  notification;
+- `traderepublic_login_finished` (`result`: `approved`, `failed` or
+  `timeout`) when the login ends. An approved login reloads the entry.
+
+Approve only while a `traderepublic_login_pending` login is open: approving
+every push notification would let anyone who knows your phone number and PIN
+log in.
+
+### PINs from rbw
+
+With the [rbw integration](https://github.com/pschmitt/rbw) installed, choose
+it and the vault item holding the Trade Republic PIN in the options (or when
+reconfiguring). The PIN is then read from rbw for every login and the one
+saved with the entry is only the fallback. rbw asks, through a repair, to
+allow this integration to read the item.
+
+### Approval on an Android device
+
+**Approve on a device** (off by default) has an Android device with the
+Trade Republic app approve the logins this integration starts. While a login
+is pending, Home Assistant runs a command on the device over SSH
+(`user@host:port`, key at `/config/.ssh/id_ed25519` by default) and writes
+the Trade Republic PIN and, optionally, the device's lock-screen PIN (both
+read from rbw) to its stdin. The command unlocks the device, opens the app,
+taps **Approve** on the "New web login attempt" sheet and enters the PIN on
+the app's keypad. `traderepublic_device_approval` (`result`: `approved` or
+`failed`, `message`) reports the outcome.
+
+The command is not part of this integration. Restrict the key to it in the
+device's `authorized_keys`:
+
+```text
+command="/path/to/tr-approve",restrict ssh-ed25519 AAAA...
+```
+
+A reference implementation (root, `input` and `uiautomator`) is
+[`tr-approve.sh`](https://github.com/pschmitt/nixos-config/blob/main/hosts/mp4/scripts/tr-approve.sh).
+The app needs permission to post notifications, or it does not learn of a
+login while it is closed.
 
 ## License
 

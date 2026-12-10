@@ -370,6 +370,12 @@ class TradeRepublicApi:
             return False
 
         r.raise_for_status()
+        # TR answers 200 with {"status": "PENDING", ...} until the app approves.
+        status = str(j.get("status") or "").upper()
+        if status == "PENDING":
+            return False
+        if status in ("REJECTED", "DENIED", "EXPIRED", "CANCELLED", "CANCELED", "FAILED"):
+            raise ValueError(f"Login process ended: {status}")
         self.save_websession()
         return True
 

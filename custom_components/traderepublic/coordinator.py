@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import logging
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from http.cookiejar import MozillaCookieJar
 from typing import Any
@@ -14,6 +15,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -24,14 +26,29 @@ from .api import (
     TradeRepublicPosition,
 )
 from .const import (
+    AUTO_LOGIN_COOLDOWN,
+    CONF_AUTO_LOGIN,
+    CONF_RBW_PIN_FIELD,
+    CONF_RBW_PIN_ITEM,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    EVENT_DEVICE_APPROVAL,
+    EVENT_LOGIN_FINISHED,
+    EVENT_LOGIN_PENDING,
+    LOGIN_APPROVAL_TIMEOUT,
+    LOGIN_POLL_INTERVAL,
     REPAIR_AUTH_FAILED,
     REPAIR_LOGIN_REQUIRED,
     REPAIR_SESSION_EXPIRING,
     SESSION_EXPIRY_WARN_SECS,
     safe_phone,
     storage_dir,
+)
+from .device_approval import (
+    async_approve_on_device,
+    async_rbw_field,
+    device_approval_enabled,
+    rbw_pin_configured,
 )
 from .exceptions import (
     TradeRepublicAuthError,
@@ -68,7 +85,151 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         self.session_expiry: float | None = None
         self.cache_timestamp: float | None = None
         self._cancel_cache_expiry = None
+        self._login_task: asyncio.Task | None = None
+        self._last_auto_login = 0.0
         config_entry.async_on_unload(self._clear_cache_expiry)
+
+    # ------------------------------------------------------------------
+    # Web login started by the integration (auto_login / start_login)
+    # ------------------------------------------------------------------
+
+    @property
+    def login_pending(self) -> bool:
+        """Return True while a web login started here awaits approval."""
+        return self._login_task is not None and not self._login_task.done()
+
+    def _event_data(self, **extra: Any) -> dict[str, Any]:
+        return {
+            "config_entry_id": self.config_entry.entry_id,
+            "account_name": self.config_entry.title,
+            **extra,
+        }
+
+    async def async_start_login(self, reason: str) -> None:
+        """Start a web login and wait in the background for its approval.
+
+        Fires ``traderepublic_login_pending`` once Trade Republic has sent the
+        push notification, then ``traderepublic_login_finished`` with
+        ``result`` set to ``approved``, ``failed`` or ``timeout``. On approval
+        the config entry is reloaded, which resumes polling.
+        """
+        if self.login_pending:
+            raise HomeAssistantError(
+                f"A Trade Republic login for {self.config_entry.title} is already pending"
+            )
+        options = self.config_entry.options
+        if rbw_pin_configured(options):
+            try:
+                self.client.pin = await async_rbw_field(
+                    self.hass, options, CONF_RBW_PIN_ITEM, CONF_RBW_PIN_FIELD
+                )
+            except HomeAssistantError as err:
+                _LOGGER.warning(
+                    "Could not read the Trade Republic PIN from rbw, using the saved one: %s",
+                    err,
+                )
+        try:
+            await self.hass.async_add_executor_job(self.client.start_login)
+        except (TradeRepublicAuthError, TradeRepublicConnectionError) as err:
+            self.hass.bus.async_fire(
+                EVENT_LOGIN_FINISHED, self._event_data(reason=reason, result="failed")
+            )
+            raise HomeAssistantError(
+                f"Could not start the Trade Republic login for {self.config_entry.title}: {err}"
+            ) from err
+
+        countdown = LOGIN_APPROVAL_TIMEOUT
+        expires_at = datetime.now(UTC) + timedelta(seconds=countdown)
+        _LOGGER.info(
+            "Trade Republic web login started for %s (%s); waiting %d s for approval",
+            self.config_entry.title,
+            reason,
+            countdown,
+        )
+        self.hass.bus.async_fire(
+            EVENT_LOGIN_PENDING,
+            self._event_data(
+                reason=reason,
+                countdown=countdown,
+                expires_at=expires_at.isoformat(),
+            ),
+        )
+        self._login_task = self.config_entry.async_create_background_task(
+            self.hass,
+            self._async_wait_for_approval(countdown, reason),
+            f"traderepublic_login_{self.config_entry.entry_id}",
+        )
+        if device_approval_enabled(options):
+            self.config_entry.async_create_background_task(
+                self.hass,
+                self._async_device_approval(reason),
+                f"traderepublic_device_approval_{self.config_entry.entry_id}",
+            )
+
+    async def _async_device_approval(self, reason: str) -> None:
+        """Have the configured device approve the login that is now pending."""
+        _LOGGER.info("Asking the device to approve the Trade Republic login")
+        try:
+            await async_approve_on_device(self.hass, self.config_entry.options, self.client.pin)
+        except HomeAssistantError as err:
+            _LOGGER.warning("Trade Republic device approval failed: %s", err)
+            self.hass.bus.async_fire(
+                EVENT_DEVICE_APPROVAL,
+                self._event_data(reason=reason, result="failed", message=str(err)),
+            )
+            return
+        _LOGGER.info("The device approved the Trade Republic login")
+        self.hass.bus.async_fire(
+            EVENT_DEVICE_APPROVAL, self._event_data(reason=reason, result="approved")
+        )
+
+    async def _async_wait_for_approval(self, countdown: int, reason: str) -> None:
+        deadline = time.monotonic() + countdown
+        result = "timeout"
+        while time.monotonic() < deadline:
+            await asyncio.sleep(LOGIN_POLL_INTERVAL)
+            try:
+                approved = await self.hass.async_add_executor_job(self.client.verify_login)
+            except TradeRepublicConnectionError as err:
+                _LOGGER.debug("Trade Republic approval poll failed, retrying: %s", err)
+                continue
+            except (TradeRepublicAuthError, TradeRepublicLoginRequired) as err:
+                _LOGGER.warning(
+                    "Trade Republic login for %s was not approved: %s",
+                    self.config_entry.title,
+                    err,
+                )
+                result = "failed"
+                break
+            if approved:
+                result = "approved"
+                break
+
+        _LOGGER.info("Trade Republic login for %s: %s", self.config_entry.title, result)
+        self.hass.bus.async_fire(
+            EVENT_LOGIN_FINISHED, self._event_data(reason=reason, result=result)
+        )
+        if result == "approved":
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+
+    @callback
+    def _maybe_auto_login(self, reason: str) -> None:
+        """Start a login on our own when the auto_login option allows it."""
+        if not self.config_entry.options.get(CONF_AUTO_LOGIN, False):
+            return
+        if self.login_pending or time.time() - self._last_auto_login < AUTO_LOGIN_COOLDOWN:
+            return
+        self._last_auto_login = time.time()
+
+        async def _start() -> None:
+            try:
+                await self.async_start_login(reason)
+            except HomeAssistantError as err:
+                _LOGGER.warning("Automatic Trade Republic login failed: %s", err)
+
+        self.config_entry.async_create_background_task(
+            self.hass, _start(), f"traderepublic_auto_login_{self.config_entry.entry_id}"
+        )
 
     @callback
     def _clear_cache_expiry(self) -> None:
@@ -168,6 +329,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
                     name,
                 )
                 self.update_interval = None
+            self._maybe_auto_login("login_required")
             # Try to return cached data so sensors stay active across restarts.
             cached = await self.hass.async_add_executor_job(self._load_cache)
             if cached is not None:
@@ -248,6 +410,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
                 },
                 data={"entry_id": self.config_entry.entry_id},
             )
+            self._maybe_auto_login("session_expiring")
         else:
             ir.async_delete_issue(self.hass, DOMAIN, expiry_issue)
 

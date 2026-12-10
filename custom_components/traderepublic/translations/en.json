@@ -32,7 +32,27 @@
           "locale": "Locale",
           "waf_token": "WAF token method or token",
           "include_watchlist": "Include watchlist",
-          "name": "Account name"
+          "name": "Account name",
+          "auto_login": "Start web logins automatically",
+          "rbw_entry_id": "rbw integration",
+          "rbw_pin_item_id": "rbw item with the Trade Republic PIN",
+          "rbw_pin_field": "Field of the PIN",
+          "device_approval": "Approve on a device",
+          "device_ssh": "Device SSH target",
+          "device_ssh_key": "SSH key",
+          "rbw_device_pin_item_id": "rbw item with the device PIN",
+          "rbw_device_pin_field": "Field of the device PIN"
+        },
+        "data_description": {
+          "auto_login": "When the session has expired or is about to, start a web login on our own and fire `traderepublic_login_pending`, so an automation can approve the push notification on a device. Without such an automation this only sends you a notification.",
+          "rbw_entry_id": "Read the PINs from this rbw integration instead of storing them. Leave empty to use the PIN saved with this entry.",
+          "rbw_pin_item_id": "The vault item holding the Trade Republic PIN. rbw asks you, through a repair, to allow this integration to read it.",
+          "rbw_pin_field": "rbw field token, e.g. password or custom/PIN.",
+          "device_approval": "While a login started here is pending, have an Android device with the Trade Republic app approve it over SSH. Off by default.",
+          "device_ssh": "user@host:port of the device; its SSH key should be restricted to the approval command.",
+          "device_ssh_key": "Private key Home Assistant uses for the device.",
+          "rbw_device_pin_item_id": "Optional: the lock-screen PIN, to unlock the device first.",
+          "rbw_device_pin_field": "rbw field token, e.g. password or custom/Password."
         }
       }
     },
@@ -40,7 +60,9 @@
       "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
       "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
       "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again.",
-      "unknown": "Unexpected error. Check the logs for details."
+      "unknown": "Unexpected error. Check the logs for details.",
+      "rbw_incomplete": "Choose both the rbw integration and the item with the PIN.",
+      "device_ssh_required": "Approval on a device needs the device's SSH target."
     },
     "abort": {
       "already_configured": "This Trade Republic account is already configured.",
@@ -53,12 +75,34 @@
         "title": "Trade Republic options",
         "data": {
           "scan_interval": "Update interval (seconds)",
-          "include_watchlist": "Include watchlist"
+          "include_watchlist": "Include watchlist",
+          "auto_login": "Start web logins automatically",
+          "rbw_entry_id": "rbw integration",
+          "rbw_pin_item_id": "rbw item with the Trade Republic PIN",
+          "rbw_pin_field": "Field of the PIN",
+          "device_approval": "Approve on a device",
+          "device_ssh": "Device SSH target",
+          "device_ssh_key": "SSH key",
+          "rbw_device_pin_item_id": "rbw item with the device PIN",
+          "rbw_device_pin_field": "Field of the device PIN"
         },
         "data_description": {
-          "scan_interval": "How often to refresh portfolio data. Minimum 3600 s (1 h). Default is 3600 s (1 h). Trade Republic sessions last ~2 h, so polling hourly gives the most data while maximizing session lifetime."
+          "scan_interval": "How often to refresh portfolio data. Minimum 3600 s (1 h). Default is 3600 s (1 h). Trade Republic sessions last ~2 h, so polling hourly gives the most data while maximizing session lifetime.",
+          "auto_login": "When the session has expired or is about to, start a web login on our own and fire `traderepublic_login_pending`, so an automation can approve the push notification on a device. Without such an automation this only sends you a notification.",
+          "rbw_entry_id": "Read the PINs from this rbw integration instead of storing them. Leave empty to use the PIN saved with this entry.",
+          "rbw_pin_item_id": "The vault item holding the Trade Republic PIN. rbw asks you, through a repair, to allow this integration to read it.",
+          "rbw_pin_field": "rbw field token, e.g. password or custom/PIN.",
+          "device_approval": "While a login started here is pending, have an Android device with the Trade Republic app approve it over SSH. Off by default.",
+          "device_ssh": "user@host:port of the device; its SSH key should be restricted to the approval command.",
+          "device_ssh_key": "Private key Home Assistant uses for the device.",
+          "rbw_device_pin_item_id": "Optional: the lock-screen PIN, to unlock the device first.",
+          "rbw_device_pin_field": "rbw field token, e.g. password or custom/Password."
         }
       }
+    },
+    "error": {
+      "rbw_incomplete": "Choose both the rbw integration and the item with the PIN.",
+      "device_ssh_required": "Approval on a device needs the device's SSH target."
     }
   },
   "issues": {
@@ -109,6 +153,18 @@
           "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
           "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
           "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again."
+        }
+      }
+    }
+  },
+  "services": {
+    "start_login": {
+      "name": "Start web login",
+      "description": "Start a Trade Republic web login. Fires `traderepublic_login_pending` once the push notification is sent and `traderepublic_login_finished` when it is approved, rejected or times out.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "Trade Republic account to log in. Defaults to all accounts."
         }
       }
     }

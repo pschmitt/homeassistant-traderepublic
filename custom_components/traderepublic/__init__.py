@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.device_registry import DeviceEntry
+from homeassistant.helpers.typing import ConfigType
 
 from .api import TradeRepublicApiClient
 from .const import (
+    ATTR_CONFIG_ENTRY_ID,
     CONF_COOKIES_FILE,
     CONF_INCLUDE_WATCHLIST,
     CONF_LOCALE,
@@ -18,9 +23,39 @@ from .const import (
     DEFAULT_WAF_TOKEN,
     DOMAIN,
     PLATFORMS,
+    SERVICE_START_LOGIN,
     storage_dir,
 )
 from .coordinator import TradeRepublicCoordinator
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+START_LOGIN_SCHEMA = vol.Schema({vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string})
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the integration's services."""
+    del config
+
+    async def _start_login(call: ServiceCall) -> None:
+        entries = hass.data.get(DOMAIN, {})
+        entry_id = call.data.get(ATTR_CONFIG_ENTRY_ID)
+        if entry_id is not None:
+            if entry_id not in entries:
+                raise ServiceValidationError(
+                    f"No loaded Trade Republic config entry with id {entry_id}"
+                )
+            entries = {entry_id: entries[entry_id]}
+        if not entries:
+            raise ServiceValidationError("No Trade Republic account is loaded")
+        for runtime in entries.values():
+            coordinator: TradeRepublicCoordinator = runtime["coordinator"]
+            await coordinator.async_start_login("service")
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_START_LOGIN, _start_login, schema=START_LOGIN_SCHEMA
+    )
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:

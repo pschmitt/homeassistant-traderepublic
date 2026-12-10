@@ -22,6 +22,7 @@ def safe_phone(phone_number: str) -> str:
     return phone_number.replace("+", "").replace(" ", "")
 
 
+CONF_AUTO_LOGIN = "auto_login"
 CONF_COOKIES_FILE = "cookies_file"
 CONF_INCLUDE_WATCHLIST = "include_watchlist"
 CONF_LOCALE = "locale"
@@ -41,6 +42,35 @@ MIN_SCAN_INTERVAL = 3600
 
 # How many seconds before tr_refresh expires to raise the early-warning issue.
 SESSION_EXPIRY_WARN_SECS = 90 * 60  # 90 minutes
+
+# Web login started by the integration itself (auto_login option or the
+# start_login service). The pending event tells automations that a push
+# notification from *this* login is on its way, so a device may approve it.
+EVENT_LOGIN_PENDING = f"{DOMAIN}_login_pending"
+EVENT_LOGIN_FINISHED = f"{DOMAIN}_login_finished"
+SERVICE_START_LOGIN = "start_login"
+ATTR_CONFIG_ENTRY_ID = "config_entry_id"
+# Seconds between approval polls while a web login is pending.
+LOGIN_POLL_INTERVAL = 5
+# PINs from the rbw integration and approval on an Android device (options).
+CONF_RBW_ENTRY_ID = "rbw_entry_id"
+CONF_RBW_PIN_ITEM = "rbw_pin_item_id"
+CONF_RBW_PIN_FIELD = "rbw_pin_field"
+CONF_DEVICE_APPROVAL = "device_approval"
+CONF_DEVICE_SSH = "device_ssh"
+CONF_DEVICE_SSH_KEY = "device_ssh_key"
+CONF_RBW_DEVICE_PIN_ITEM = "rbw_device_pin_item_id"
+CONF_RBW_DEVICE_PIN_FIELD = "rbw_device_pin_field"
+DEFAULT_RBW_FIELD = "password"
+DEFAULT_DEVICE_SSH_KEY = "/config/.ssh/id_ed25519"
+DEVICE_APPROVAL_TIMEOUT = 150
+EVENT_DEVICE_APPROVAL = f"{DOMAIN}_device_approval"
+
+# How long a started web login waits for approval. TR's login response only
+# carries an SMS-resend countdown (often 0); the approval window is ~2 min.
+LOGIN_APPROVAL_TIMEOUT = 180
+# Minimum seconds between two automatic login attempts of one account.
+AUTO_LOGIN_COOLDOWN = 15 * 60
 
 REPAIR_AUTH_FAILED = "auth_failed"
 REPAIR_LOGIN_REQUIRED = "login_required"
