@@ -27,6 +27,8 @@ from .api import (
 )
 from .const import (
     AUTO_LOGIN_COOLDOWN,
+    AUTO_LOGIN_FAILURES_REPAIR,
+    AUTO_LOGIN_MAX_COOLDOWN,
     CONF_AUTO_LOGIN,
     CONF_RBW_PIN_FIELD,
     CONF_RBW_PIN_ITEM,
@@ -38,6 +40,7 @@ from .const import (
     LOGIN_APPROVAL_TIMEOUT,
     LOGIN_POLL_INTERVAL,
     REPAIR_AUTH_FAILED,
+    REPAIR_AUTO_LOGIN_FAILING,
     REPAIR_LOGIN_REQUIRED,
     REPAIR_SESSION_EXPIRING,
     SESSION_EXPIRY_WARN_SECS,
@@ -87,6 +90,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         self._cancel_cache_expiry = None
         self._login_task: asyncio.Task | None = None
         self._last_auto_login = 0.0
+        self._auto_login_failures = 0
         config_entry.async_on_unload(self._clear_cache_expiry)
 
     # ------------------------------------------------------------------
@@ -171,16 +175,21 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         _LOGGER.info("Asking the device to approve the Trade Republic login")
         try:
             await async_approve_on_device(self.hass, self.config_entry.options, self.client.pin)
-        except HomeAssistantError as err:
-            _LOGGER.warning("Trade Republic device approval failed: %s", err)
+        except Exception as err:  # noqa: BLE001 - report every failure as an event
+            if isinstance(err, HomeAssistantError):
+                _LOGGER.warning("Trade Republic device approval failed: %s", err)
+            else:
+                _LOGGER.exception("Unexpected error during Trade Republic device approval")
             self.hass.bus.async_fire(
                 EVENT_DEVICE_APPROVAL,
                 self._event_data(reason=reason, result="failed", message=str(err)),
             )
             return
-        _LOGGER.info("The device approved the Trade Republic login")
+        # The device saw its approval go through; whether Trade Republic accepted
+        # it is the login poll's call (traderepublic_login_finished).
+        _LOGGER.info("The device submitted its approval of the Trade Republic login")
         self.hass.bus.async_fire(
-            EVENT_DEVICE_APPROVAL, self._event_data(reason=reason, result="approved")
+            EVENT_DEVICE_APPROVAL, self._event_data(reason=reason, result="submitted")
         )
 
     async def _async_wait_for_approval(self, countdown: int, reason: str) -> None:
@@ -210,6 +219,10 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
             EVENT_LOGIN_FINISHED, self._event_data(reason=reason, result=result)
         )
         if result == "approved":
+            self._auto_login_result(approved=True)
+        elif reason != "service":
+            self._auto_login_result(approved=False)
+        if result == "approved":
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
 
     @callback
@@ -217,7 +230,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         """Start a login on our own when the auto_login option allows it."""
         if not self.config_entry.options.get(CONF_AUTO_LOGIN, False):
             return
-        if self.login_pending or time.time() - self._last_auto_login < AUTO_LOGIN_COOLDOWN:
+        if self.login_pending or time.time() - self._last_auto_login < self._auto_login_cooldown:
             return
         self._last_auto_login = time.time()
 
@@ -226,10 +239,45 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
                 await self.async_start_login(reason)
             except HomeAssistantError as err:
                 _LOGGER.warning("Automatic Trade Republic login failed: %s", err)
+                self._auto_login_result(approved=False)
 
         self.config_entry.async_create_background_task(
             self.hass, _start(), f"traderepublic_auto_login_{self.config_entry.entry_id}"
         )
+
+    @property
+    def _auto_login_cooldown(self) -> float:
+        """Wait between automatic logins: doubled by each failure in a row, so
+        a device that cannot approve does not send a push every 15 minutes."""
+        return min(AUTO_LOGIN_COOLDOWN * 2**self._auto_login_failures, AUTO_LOGIN_MAX_COOLDOWN)
+
+    @callback
+    def _auto_login_result(self, *, approved: bool) -> None:
+        issue_id = f"{REPAIR_AUTO_LOGIN_FAILING}_{self.config_entry.entry_id}"
+        if approved:
+            self._auto_login_failures = 0
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        self._auto_login_failures += 1
+        _LOGGER.info(
+            "Automatic Trade Republic login for %s failed %d time(s) in a row; next try in %d min",
+            self.config_entry.title,
+            self._auto_login_failures,
+            self._auto_login_cooldown // 60,
+        )
+        if self._auto_login_failures >= AUTO_LOGIN_FAILURES_REPAIR:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=REPAIR_AUTO_LOGIN_FAILING,
+                translation_placeholders={
+                    "account_name": self.config_entry.title,
+                    "failures": str(self._auto_login_failures),
+                },
+            )
 
     @callback
     def _clear_cache_expiry(self) -> None:

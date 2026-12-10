@@ -155,6 +155,10 @@
           "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again."
         }
       }
+    },
+    "auto_login_failing": {
+      "title": "Automatic Trade Republic login keeps failing for {account_name}",
+      "description": "The last {failures} automatic logins for **{account_name}** were not approved. Home Assistant now waits longer between attempts (up to 6 hours). Check the approving device (reachable, unlocked by its PIN, Trade Republic app signed in) and the `traderepublic_device_approval` events, or log in through the integration. This repair clears itself after the next approved login."
     }
   },
   "services": {

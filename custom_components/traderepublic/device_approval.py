@@ -90,28 +90,31 @@ async def async_approve_on_device(
     known_hosts = Path(key).parent / "known_hosts"
     # The device's sshd forces its approval command; the one named here is a
     # fallback for a key without a forced command.
-    proc = await asyncio.create_subprocess_exec(
-        "ssh",
-        "-i",
-        key,
-        "-p",
-        port,
-        "-o",
-        "BatchMode=yes",
-        "-o",
-        "IdentitiesOnly=yes",
-        "-o",
-        "ConnectTimeout=15",
-        "-o",
-        "StrictHostKeyChecking=accept-new",
-        "-o",
-        f"UserKnownHostsFile={known_hosts}",
-        destination,
-        "tr-approve",
-        stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.STDOUT,
-    )
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "ssh",
+            "-i",
+            key,
+            "-p",
+            port,
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "IdentitiesOnly=yes",
+            "-o",
+            "ConnectTimeout=15",
+            "-o",
+            "StrictHostKeyChecking=accept-new",
+            "-o",
+            f"UserKnownHostsFile={known_hosts}",
+            destination,
+            "tr-approve",
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+    except OSError as err:
+        raise DeviceApprovalError(f"Could not run ssh: {err}") from err
     try:
         output, _ = await asyncio.wait_for(
             proc.communicate(f"{tr_pin}\n{device_pin}\n".encode()),

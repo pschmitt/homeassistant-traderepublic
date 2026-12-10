@@ -71,7 +71,12 @@ EVENT_DEVICE_APPROVAL = f"{DOMAIN}_device_approval"
 LOGIN_APPROVAL_TIMEOUT = 180
 # Minimum seconds between two automatic login attempts of one account.
 AUTO_LOGIN_COOLDOWN = 15 * 60
+# Each failed automatic login doubles the wait, up to this many seconds.
+AUTO_LOGIN_MAX_COOLDOWN = 6 * 3600
+# Failed automatic logins in a row before a repair asks the user to look.
+AUTO_LOGIN_FAILURES_REPAIR = 3
 
 REPAIR_AUTH_FAILED = "auth_failed"
 REPAIR_LOGIN_REQUIRED = "login_required"
 REPAIR_SESSION_EXPIRING = "session_expiring"
+REPAIR_AUTO_LOGIN_FAILING = "auto_login_failing"
