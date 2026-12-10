@@ -80,11 +80,11 @@ The command is not part of this integration. Restrict the key to it in the
 device's `authorized_keys`:
 
 ```text
-command="/path/to/tr-approve",restrict ssh-ed25519 AAAA...
+command="/path/to/tr-approve-login",restrict ssh-ed25519 AAAA...
 ```
 
 A reference implementation (root, `input` and `uiautomator`) is
-[`tr-approve.sh`](https://github.com/pschmitt/nixos-config/blob/main/hosts/mp4/scripts/tr-approve.sh).
+[`tr-approve-login.sh`](https://github.com/pschmitt/nixos-config/blob/main/hosts/mp4/scripts/tr-approve-login.sh).
 The app needs permission to post notifications, or it does not learn of a
 login while it is closed.
 
