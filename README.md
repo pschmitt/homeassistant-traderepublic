@@ -90,6 +90,25 @@ A reference implementation (root, `input` and `uiautomator`) is
 The app needs permission to post notifications, or it does not learn of a
 login while it is closed.
 
+## Nix
+
+The flake packages the integration for NixOS. Add it to
+`services.home-assistant.customComponents`:
+
+```nix
+{
+  inputs.traderepublic.url = "github:pschmitt/homeassistant-traderepublic";
+
+  # in a NixOS module
+  services.home-assistant.customComponents = [
+    inputs.traderepublic.packages.${pkgs.stdenv.hostPlatform.system}.traderepublic
+  ];
+}
+```
+
+Or apply `inputs.traderepublic.overlays.default` and use
+`pkgs.home-assistant-custom-components.traderepublic`.
+
 ## License
 
 [GPL-3.0-or-later](LICENSE). Trade Republic's name and brand assets belong to
