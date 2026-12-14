@@ -38,8 +38,7 @@
           "rbw_pin_item_id": "rbw item with the Trade Republic PIN",
           "rbw_pin_field": "Field of the PIN",
           "device_approval": "Approve on a device",
-          "device_ssh": "Device SSH target",
-          "device_ssh_key": "SSH key",
+          "device_ssh_host": "Device SSH Host",
           "rbw_device_pin_item_id": "rbw item with the device PIN",
           "rbw_device_pin_field": "Field of the device PIN"
         },
@@ -49,10 +48,23 @@
           "rbw_pin_item_id": "The vault item holding the Trade Republic PIN. rbw asks you, through a repair, to allow this integration to read it.",
           "rbw_pin_field": "rbw field token, e.g. password or custom/PIN.",
           "device_approval": "While a login started here is pending, have an Android device with the Trade Republic app approve it over SSH. Off by default.",
-          "device_ssh": "user@host:port of the device; its SSH key should be restricted to the approval command.",
-          "device_ssh_key": "Private key Home Assistant uses for the device.",
           "rbw_device_pin_item_id": "Optional: the lock-screen PIN, to unlock the device first.",
-          "rbw_device_pin_field": "rbw field token, e.g. password or custom/Password."
+          "rbw_device_pin_field": "rbw field token, e.g. password or custom/Password.",
+          "device_ssh_host": "The device as an SSH host set up with the SSH Host integration. Its key should be restricted to the approval command."
+        },
+        "sections": {
+          "device_ssh_manual": {
+            "name": "Manual device SSH settings",
+            "description": "Only used when no SSH Host device is selected.",
+            "data": {
+              "device_ssh": "Device SSH target",
+              "device_ssh_key": "SSH key"
+            },
+            "data_description": {
+              "device_ssh": "user@host:port of the device; its SSH key should be restricted to the approval command.",
+              "device_ssh_key": "Private key Home Assistant uses for the device."
+            }
+          }
         }
       }
     },
@@ -62,7 +74,7 @@
       "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again.",
       "unknown": "Unexpected error. Check the logs for details.",
       "rbw_incomplete": "Choose both the rbw integration and the item with the PIN.",
-      "device_ssh_required": "Approval on a device needs the device's SSH target."
+      "device_ssh_required": "Approval on a device needs a device SSH Host or the device's SSH target."
     },
     "abort": {
       "already_configured": "This Trade Republic account is already configured.",
@@ -81,8 +93,7 @@
           "rbw_pin_item_id": "rbw item with the Trade Republic PIN",
           "rbw_pin_field": "Field of the PIN",
           "device_approval": "Approve on a device",
-          "device_ssh": "Device SSH target",
-          "device_ssh_key": "SSH key",
+          "device_ssh_host": "Device SSH Host",
           "rbw_device_pin_item_id": "rbw item with the device PIN",
           "rbw_device_pin_field": "Field of the device PIN"
         },
@@ -93,16 +104,29 @@
           "rbw_pin_item_id": "The vault item holding the Trade Republic PIN. rbw asks you, through a repair, to allow this integration to read it.",
           "rbw_pin_field": "rbw field token, e.g. password or custom/PIN.",
           "device_approval": "While a login started here is pending, have an Android device with the Trade Republic app approve it over SSH. Off by default.",
-          "device_ssh": "user@host:port of the device; its SSH key should be restricted to the approval command.",
-          "device_ssh_key": "Private key Home Assistant uses for the device.",
           "rbw_device_pin_item_id": "Optional: the lock-screen PIN, to unlock the device first.",
-          "rbw_device_pin_field": "rbw field token, e.g. password or custom/Password."
+          "rbw_device_pin_field": "rbw field token, e.g. password or custom/Password.",
+          "device_ssh_host": "The device as an SSH host set up with the SSH Host integration. Its key should be restricted to the approval command."
+        },
+        "sections": {
+          "device_ssh_manual": {
+            "name": "Manual device SSH settings",
+            "description": "Only used when no SSH Host device is selected.",
+            "data": {
+              "device_ssh": "Device SSH target",
+              "device_ssh_key": "SSH key"
+            },
+            "data_description": {
+              "device_ssh": "user@host:port of the device; its SSH key should be restricted to the approval command.",
+              "device_ssh_key": "Private key Home Assistant uses for the device."
+            }
+          }
         }
       }
     },
     "error": {
       "rbw_incomplete": "Choose both the rbw integration and the item with the PIN.",
-      "device_ssh_required": "Approval on a device needs the device's SSH target."
+      "device_ssh_required": "Approval on a device needs a device SSH Host or the device's SSH target."
     }
   },
   "issues": {

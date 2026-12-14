@@ -9,6 +9,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_NAME, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.data_entry_flow import section
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -32,6 +33,7 @@ from .const import (
     CONF_COOKIES_FILE,
     CONF_DEVICE_APPROVAL,
     CONF_DEVICE_SSH,
+    CONF_DEVICE_SSH_HOST,
     CONF_DEVICE_SSH_KEY,
     CONF_INCLUDE_WATCHLIST,
     CONF_LOCALE,
@@ -78,12 +80,23 @@ AUTOMATION_KEYS = (
     CONF_RBW_PIN_ITEM,
     CONF_RBW_PIN_FIELD,
     CONF_DEVICE_APPROVAL,
+    CONF_DEVICE_SSH_HOST,
     CONF_DEVICE_SSH,
     CONF_DEVICE_SSH_KEY,
     CONF_RBW_DEVICE_PIN_ITEM,
     CONF_RBW_DEVICE_PIN_FIELD,
 )
 _BOOLEAN_KEYS = (CONF_AUTO_LOGIN, CONF_DEVICE_APPROVAL)
+# Collapsed section with the device's own SSH settings, used when no SSH Host
+# device is selected. Stored flat in the options.
+SECTION_DEVICE_SSH_MANUAL = "device_ssh_manual"
+
+
+def _flatten(user_input: dict[str, Any]) -> dict[str, Any]:
+    """Merge the manual device SSH section into the top level."""
+    data = {k: v for k, v in user_input.items() if k != SECTION_DEVICE_SSH_MANUAL}
+    data.update(user_input.get(SECTION_DEVICE_SSH_MANUAL) or {})
+    return data
 
 
 async def _rbw_item_options(hass: HomeAssistant, saved: dict[str, Any]) -> list[SelectOptionDict]:
@@ -137,11 +150,21 @@ def _automation_fields(
         vol.Required(CONF_DEVICE_APPROVAL, default=defaults.get(CONF_DEVICE_APPROVAL, False)): (
             BooleanSelector()
         ),
-        vol.Optional(CONF_DEVICE_SSH, **suggested(CONF_DEVICE_SSH)): TextSelector(),
-        vol.Optional(
-            CONF_DEVICE_SSH_KEY,
-            default=defaults.get(CONF_DEVICE_SSH_KEY) or DEFAULT_DEVICE_SSH_KEY,
-        ): TextSelector(),
+        vol.Optional(CONF_DEVICE_SSH_HOST, **suggested(CONF_DEVICE_SSH_HOST)): (
+            ConfigEntrySelector(ConfigEntrySelectorConfig(integration="ssh_host"))
+        ),
+        vol.Required(SECTION_DEVICE_SSH_MANUAL): section(
+            vol.Schema(
+                {
+                    vol.Optional(CONF_DEVICE_SSH, **suggested(CONF_DEVICE_SSH)): TextSelector(),
+                    vol.Optional(
+                        CONF_DEVICE_SSH_KEY,
+                        default=defaults.get(CONF_DEVICE_SSH_KEY) or DEFAULT_DEVICE_SSH_KEY,
+                    ): TextSelector(),
+                }
+            ),
+            {"collapsed": True},
+        ),
         vol.Optional(CONF_RBW_DEVICE_PIN_ITEM, **suggested(CONF_RBW_DEVICE_PIN_ITEM)): (
             item_selector
         ),
@@ -159,8 +182,10 @@ def _automation_errors(user_input: dict[str, Any]) -> dict[str, str]:
         errors["base"] = "rbw_incomplete"
     if user_input.get(CONF_RBW_DEVICE_PIN_ITEM) and not rbw_entry:
         errors["base"] = "rbw_incomplete"
-    if user_input.get(CONF_DEVICE_APPROVAL) and not user_input.get(CONF_DEVICE_SSH):
-        errors[CONF_DEVICE_SSH] = "device_ssh_required"
+    if user_input.get(CONF_DEVICE_APPROVAL) and not (
+        user_input.get(CONF_DEVICE_SSH_HOST) or user_input.get(CONF_DEVICE_SSH)
+    ):
+        errors["base"] = "device_ssh_required"
     return errors
 
 
@@ -274,6 +299,7 @@ class TradeRepublicConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
 
         if user_input is not None:
+            user_input = _flatten(user_input)
             data = {
                 CONF_PHONE_NUMBER: user_input[CONF_PHONE_NUMBER].strip(),
                 CONF_PIN: user_input.get(CONF_PIN) or entry.data[CONF_PIN],
@@ -323,6 +349,7 @@ class TradeRepublicOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _flatten(user_input)
             errors = _automation_errors(user_input)
             if not errors:
                 return self.async_create_entry(

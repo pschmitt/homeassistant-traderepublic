@@ -59,6 +59,8 @@ CONF_RBW_PIN_FIELD = "rbw_pin_field"
 CONF_DEVICE_APPROVAL = "device_approval"
 CONF_DEVICE_SSH = "device_ssh"
 CONF_DEVICE_SSH_KEY = "device_ssh_key"
+# Config entry id of an SSH Host (ssh_host integration); replaces device_ssh and its key.
+CONF_DEVICE_SSH_HOST = "device_ssh_host"
 CONF_RBW_DEVICE_PIN_ITEM = "rbw_device_pin_item_id"
 CONF_RBW_DEVICE_PIN_FIELD = "rbw_device_pin_field"
 DEFAULT_RBW_FIELD = "password"

@@ -15,12 +15,14 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import (
     CONF_DEVICE_APPROVAL,
     CONF_DEVICE_SSH,
+    CONF_DEVICE_SSH_HOST,
     CONF_DEVICE_SSH_KEY,
     CONF_RBW_DEVICE_PIN_FIELD,
     CONF_RBW_DEVICE_PIN_ITEM,
@@ -33,6 +35,9 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+SSH_HOST_ATTEMPTS = 6
 
 
 class DeviceApprovalError(HomeAssistantError):
@@ -49,7 +54,10 @@ def rbw_pin_configured(options: Mapping[str, Any]) -> bool:
 
 
 def device_approval_enabled(options: Mapping[str, Any]) -> bool:
-    return bool(options.get(CONF_DEVICE_APPROVAL) and options.get(CONF_DEVICE_SSH))
+    return bool(
+        options.get(CONF_DEVICE_APPROVAL)
+        and (options.get(CONF_DEVICE_SSH_HOST) or options.get(CONF_DEVICE_SSH))
+    )
 
 
 async def async_rbw_field(
@@ -91,6 +99,12 @@ async def async_approve_on_device(
             hass, options, CONF_RBW_DEVICE_PIN_ITEM, CONF_RBW_DEVICE_PIN_FIELD
         )
 
+    pins = f"{tr_pin}\n{device_pin}\n"
+    if options.get(CONF_DEVICE_SSH_HOST):
+        returncode, output = await _async_run_on_ssh_host(hass, options[CONF_DEVICE_SSH_HOST], pins)
+        _check_result(returncode, output)
+        return
+
     destination, port = _ssh_target(options[CONF_DEVICE_SSH])
     key = options.get(CONF_DEVICE_SSH_KEY) or DEFAULT_DEVICE_SSH_KEY
     known_hosts = Path(key).parent / "known_hosts"
@@ -127,7 +141,7 @@ async def async_approve_on_device(
         raise DeviceApprovalError(f"Could not run ssh: {err}") from err
     try:
         output, _ = await asyncio.wait_for(
-            proc.communicate(f"{tr_pin}\n{device_pin}\n".encode()),
+            proc.communicate(pins.encode()),
             DEVICE_APPROVAL_TIMEOUT,
         )
     except TimeoutError as err:
@@ -135,13 +149,43 @@ async def async_approve_on_device(
         await proc.wait()
         raise DeviceApprovalError("The device did not finish the approval in time") from err
 
+    _check_result(proc.returncode, output.decode(errors="replace"))
+
+
+def _check_result(returncode: int | None, output: str) -> None:
+    """Log the device's messages and raise when the approval failed."""
     # The device side never prints the PINs; its messages help debugging.
-    lines = output.decode(errors="replace").strip().splitlines()
+    lines = output.strip().splitlines()
     for line in lines:
         _LOGGER.debug("device approval: %s", line)
-    if proc.returncode != 0:
+    if returncode != 0:
         raise DeviceApprovalError(
-            f"Device approval failed (exit {proc.returncode}): "
-            f"{lines[-1] if lines else 'no output'}",
+            f"Device approval failed (exit {returncode}): {lines[-1] if lines else 'no output'}",
             "\n".join(lines[-DEVICE_APPROVAL_LOG_LINES:]),
         )
+
+
+async def _async_run_on_ssh_host(
+    hass: HomeAssistant, entry_id: str, pins: str
+) -> tuple[int | None, str]:
+    """Run the approval command on an SSH Host device (the ssh_host integration).
+
+    Nothing is imported from ssh_host, so this integration also works without it.
+    """
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is None or entry.domain != "ssh_host":
+        raise DeviceApprovalError("The selected SSH host no longer exists")
+    if entry.state is not ConfigEntryState.LOADED:
+        raise DeviceApprovalError(f"SSH host {entry.title} is not loaded")
+    host = entry.runtime_data
+    # A tablet in Wi-Fi power save misses the first ARP requests: retry while
+    # the connection cannot be opened.
+    for attempt in range(SSH_HOST_ATTEMPTS):
+        try:
+            result = await host.async_run("tr-approve", stdin=pins, timeout=DEVICE_APPROVAL_TIMEOUT)
+            break
+        except HomeAssistantError as err:
+            if attempt == SSH_HOST_ATTEMPTS - 1 or host.is_connected:
+                raise DeviceApprovalError(f"SSH host {entry.title}: {err}") from err
+            await asyncio.sleep(5)
+    return result.exit_status, result.stdout + result.stderr

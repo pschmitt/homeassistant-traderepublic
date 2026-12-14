@@ -17,5 +17,5 @@
     "websockets>=14",
     "curl_cffi>=0.7"
   ],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
