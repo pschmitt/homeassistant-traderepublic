@@ -38,6 +38,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 SSH_HOST_ATTEMPTS = 6
+DEVICE_NAME_FALLBACK = "the configured device"
 
 
 class DeviceApprovalError(HomeAssistantError):
@@ -58,6 +59,25 @@ def device_approval_enabled(options: Mapping[str, Any]) -> bool:
         options.get(CONF_DEVICE_APPROVAL)
         and (options.get(CONF_DEVICE_SSH_HOST) or options.get(CONF_DEVICE_SSH))
     )
+
+
+def device_name(hass: HomeAssistant, options: Mapping[str, Any]) -> str:
+    """Return a human name for the approving device.
+
+    The title of the SSH Host entry, else the first label of the host in
+    ``device_ssh`` (``user@px5.lan:22`` gives ``px5``), else a generic phrase.
+    """
+    if entry_id := options.get(CONF_DEVICE_SSH_HOST):
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is not None and entry.title:
+            return entry.title
+    if spec := options.get(CONF_DEVICE_SSH):
+        destination, _ = _ssh_target(spec)
+        host = destination.rpartition("@")[2].strip("[]")
+        label = host if host.replace(".", "").isdigit() or ":" in host else host.split(".")[0]
+        if label:
+            return label
+    return DEVICE_NAME_FALLBACK
 
 
 async def async_rbw_field(

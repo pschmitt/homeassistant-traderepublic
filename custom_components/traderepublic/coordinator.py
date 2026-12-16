@@ -90,6 +90,12 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         self.cache_timestamp: float | None = None
         self._cancel_cache_expiry = None
         self._login_task: asyncio.Task | None = None
+        self._device_task: asyncio.Task | None = None
+        # Outcome of the last login started here: None while pending, else
+        # "approved", "failed" or "timeout". The repair flow reads it.
+        self.last_login_result: str | None = None
+        # Error of the last device approval (None when it went through).
+        self.device_approval_error: Exception | None = None
         self._last_auto_login = 0.0
         self._auto_login_failures = 0
         config_entry.async_on_unload(self._clear_cache_expiry)
@@ -103,6 +109,24 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
         """Return True while a web login started here awaits approval."""
         return self._login_task is not None and not self._login_task.done()
 
+    @property
+    def device_approval_task(self) -> asyncio.Task | None:
+        """The device approval of the latest login; it never raises."""
+        return self._device_task
+
+    @property
+    def login_task(self) -> asyncio.Task | None:
+        """The background poll of the pending login."""
+        return self._login_task
+
+    async def async_cancel_login(self) -> None:
+        """Stop waiting for the pending login (so a new one can be started)."""
+        task = self._login_task
+        if task is None or task.done():
+            return
+        task.cancel()
+        await asyncio.wait({task})
+
     def _event_data(self, **extra: Any) -> dict[str, Any]:
         return {
             "config_entry_id": self.config_entry.entry_id,
@@ -110,13 +134,17 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
             **extra,
         }
 
-    async def async_start_login(self, reason: str) -> None:
+    async def async_start_login(self, reason: str, device_approval: bool | None = None) -> None:
         """Start a web login and wait in the background for its approval.
 
         Fires ``traderepublic_login_pending`` once Trade Republic has sent the
         push notification, then ``traderepublic_login_finished`` with
         ``result`` set to ``approved``, ``failed`` or ``timeout``. On approval
         the config entry is reloaded, which resumes polling.
+
+        ``device_approval`` overrides whether the configured device approves
+        the login (default: the entry's option); it has no effect when no
+        device is configured.
         """
         if self.login_pending:
             raise HomeAssistantError(
@@ -143,6 +171,9 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
                 f"Could not start the Trade Republic login for {self.config_entry.title}: {err}"
             ) from err
 
+        self.last_login_result = None
+        self.device_approval_error = None
+        self._device_task = None
         countdown = LOGIN_APPROVAL_TIMEOUT
         expires_at = datetime.now(UTC) + timedelta(seconds=countdown)
         _LOGGER.info(
@@ -164,10 +195,10 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
             self._async_wait_for_approval(countdown, reason),
             f"traderepublic_login_{self.config_entry.entry_id}",
         )
-        if device_approval_enabled(options):
+        if device_approval_enabled(options) and device_approval is not False:
             # Not tied to the entry: the reload that follows an approval would
             # cancel it while the device is still cleaning up.
-            self.hass.async_create_background_task(
+            self._device_task = self.hass.async_create_background_task(
                 self._async_device_approval(reason),
                 f"traderepublic_device_approval_{self.config_entry.entry_id}",
             )
@@ -185,6 +216,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
                 _LOGGER.warning("Trade Republic device approval failed: %s", err)
             else:
                 _LOGGER.exception("Unexpected error during Trade Republic device approval")
+            self.device_approval_error = err
             self._device_approval_issue(err)
             self.hass.bus.async_fire(
                 EVENT_DEVICE_APPROVAL,
@@ -224,6 +256,7 @@ class TradeRepublicCoordinator(DataUpdateCoordinator[TradeRepublicPortfolioData]
                 break
 
         _LOGGER.info("Trade Republic login for %s: %s", self.config_entry.title, result)
+        self.last_login_result = result
         self.hass.bus.async_fire(
             EVENT_LOGIN_FINISHED, self._event_data(reason=reason, result=result)
         )

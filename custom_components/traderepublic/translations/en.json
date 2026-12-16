@@ -136,20 +136,29 @@
         "step": {
           "start": {
             "title": "Start Trade Republic web login",
-            "description": "Submit to start a pytr web login. This should trigger a Trade Republic notification on your phone."
+            "description": "Submit to start a pytr web login. This should trigger a Trade Republic notification on your phone. With **Approve on {device}** enabled, the device approves the login and this repair finishes on its own; otherwise approve it in the Trade Republic app yourself.",
+            "data": {
+              "approve_on_device": "Approve on {device}"
+            }
           },
           "code": {
             "title": "Approve Trade Republic login",
             "description": "Open the **Trade Republic** notification on your phone and tap **Approve**. Then click **Submit** below.\n\nEnable **Start new web login** to trigger a fresh notification.",
             "data": {
-              "restart_login": "Start new web login"
+              "restart_login": "Start new web login",
+              "approve_on_device": "Approve on {device}"
             }
           }
         },
         "error": {
           "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
           "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
-          "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again."
+          "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again.",
+          "device_failed": "{device} could not approve the login: {device_error}\n\nThe device's log of this attempt:\n\n```\n{device_log}\n```\n\nApprove the login in the Trade Republic app yourself and click **Submit**, or enable **Start new web login** (with **Approve on {device}**) to retry.",
+          "login_pending": "A login is already waiting for approval. Approve it, or wait for it to expire (about 3 minutes), then try again."
+        },
+        "progress": {
+          "device_approval": "{device} is approving the Trade Republic login. This repair finishes on its own once Trade Republic confirms it (up to about two minutes)."
         }
       }
     },
@@ -163,20 +172,29 @@
         "step": {
           "start": {
             "title": "Renew Trade Republic session",
-            "description": "Submit to trigger a Trade Republic push notification. Approve it in the app before the current session expires."
+            "description": "Submit to trigger a Trade Republic push notification. Approve it in the app before the current session expires. With **Approve on {device}** enabled, the device approves the login and this repair finishes on its own; otherwise approve it in the Trade Republic app yourself.",
+            "data": {
+              "approve_on_device": "Approve on {device}"
+            }
           },
           "code": {
             "title": "Approve Trade Republic login",
             "description": "Open the **Trade Republic** notification on your phone and tap **Approve**. Then click **Submit** below.\n\nEnable **Start new web login** to trigger a fresh notification.",
             "data": {
-              "restart_login": "Start new web login"
+              "restart_login": "Start new web login",
+              "approve_on_device": "Approve on {device}"
             }
           }
         },
         "error": {
           "invalid_auth": "Could not validate the Trade Republic phone number or PIN.",
           "cannot_connect": "Failed to reach Trade Republic. Check network connectivity.",
-          "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again."
+          "not_approved_yet": "Session not confirmed yet. Tap Approve in the Trade Republic app, then try again.",
+          "device_failed": "{device} could not approve the login: {device_error}\n\nThe device's log of this attempt:\n\n```\n{device_log}\n```\n\nApprove the login in the Trade Republic app yourself and click **Submit**, or enable **Start new web login** (with **Approve on {device}**) to retry.",
+          "login_pending": "A login is already waiting for approval. Approve it, or wait for it to expire (about 3 minutes), then try again."
+        },
+        "progress": {
+          "device_approval": "{device} is approving the Trade Republic login. This repair finishes on its own once Trade Republic confirms it (up to about two minutes)."
         }
       }
     },

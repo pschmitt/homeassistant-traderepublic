@@ -13,4 +13,4 @@ This Home Assistant integration exposes a Trade Republic portfolio, cash, positi
 ## Validation
 
 - Run `uvx ruff check .` and `uvx ruff format --check .` for Python changes.
-- CI runs Hassfest and the shared Ruff checks; it currently has no test job.
+- Tests (`tests/`, pytest-homeassistant-custom-component): install `requirements_test.txt` into a venv on Python 3.14 plus the manifest requirements, then run `pytest`. CI runs Hassfest and the shared Ruff checks only.

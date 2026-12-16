@@ -14,7 +14,7 @@
 
 - **Portfolio totals:** Expose total value, invested cost, gain/loss and percentage as sensors.
 - **Positions:** Create one monetary sensor for each portfolio position.
-- **Authentication repairs:** Start a web login and approve its push notification in the Trade Republic app when the session has expired or is about to.
+- **Authentication repairs:** Start a web login and approve its push notification in the Trade Republic app, or let a configured device approve it, when the session has expired or is about to.
 - **Automatic login:** Optionally start that login on its own and fire events, so an automation can approve it on a device you control.
 
 ## Install
@@ -73,6 +73,16 @@ debug level. `traderepublic_device_approval` (`result`: `submitted` or
 `failed`, `message`) reports what the device did; whether Trade Republic
 accepted it is `traderepublic_login_finished`. A failed approval also raises a
 repair with the device's log of the attempt, which the next approval clears.
+
+The repair for an expired or expiring session uses the device too. With the
+option on, the repair form offers **Approve on <device>** (ticked by default;
+the name is the SSH Host's title, else the host of the SSH target). Submitting
+starts the login through the same path as automatic logins (events, approval
+poll and reload included), shows progress while the device works and closes
+itself once Trade Republic confirms the login. If the device fails, the form
+shows its log; approve in the app yourself and click **Submit**, or enable
+**Start new web login** to retry on the device. Unticked, the repair works as
+before: approve in the app, then click **Submit**.
 
 Failed automatic logins back off: each one doubles the wait before the next
 (15 minutes up to 6 hours), and after three in a row a repair asks you to look.
